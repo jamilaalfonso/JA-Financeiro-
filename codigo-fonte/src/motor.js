@@ -270,7 +270,10 @@ function simular(s,sims){
     if(x.k==='cartao'){const cc=c.cartoes.find(q=>q.id===x.cartao);if(!cc)continue;const n=Math.max(1,+x.n||1),pv=+x.v/n;
       const al=x.sub&&c.despesas.find(q=>q.id===x.sub);if(al){const ms=mesesRestantes(al,de);al.pular=[...(al.pular||[]),...ms]}
       if(+x.lim>0)cc.limite=+x.lim;
-      if(x.modo==='soma'){cc.tetos??={};for(let k=0;k<n;k++){const m=add(de,k);cc.tetos[m]=tetoDe(c,cc,m)+pv}}
+      /* quanto de cada parcela fica a mais da fatura: tudo (soma), nada (teto), o que não cabe no livre (livre) ou o valor escolhido (parte) */
+      const acima=m=>x.modo==='soma'?pv:x.modo==='parte'?Math.min(pv,Math.max(0,+x.acima||0)):x.modo==='livre'?Math.max(0,pv-cartao(c,cc,m).livre):0;
+      const ex=[];for(let k=0;k<n;k++){const m=add(de,k);ex.push([m,acima(m)])}
+      cc.tetos??={};for(const[m,v]of ex)if(v>EPS)cc.tetos[m]=tetoDe(c,cc,m)+v;
       c.despesas.push({id,nome,cat:'Compras parceladas',tipo:n>1?'Parcelada':'Única',vals:[{de,v:pv}],ini:de,n,dia:cc.vence,ativo:true,forma:'Cartão',cartao:cc.id});continue}
     if(x.k==='novaR')c.entradas.push({id,nome,tipo,vals:[{de,v:+x.v}],ini:de,n:+x.n||null,dia:5,trib:!!x.trib,ativo:true});
     const alvo=c.despesas.find(q=>q.id===x.alvo)||c.entradas.find(q=>q.id===x.alvo);
