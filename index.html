@@ -762,7 +762,7 @@ function simular(s,sims){
     const tipo=x.n>1?'Parcelada':x.n==1?'Única':'Mensal';
     if(x.k==='novaD')c.despesas.push({id,nome,cat:'Simulação',tipo,vals:[{de,v:+x.v}],ini:de,n:+x.n||null,dia:10,ativo:true});
     if(x.k==='cartao'){const cc=c.cartoes.find(q=>q.id===x.cartao);if(!cc)continue;const n=Math.max(1,+x.n||1),pv=+x.v/n;
-      const al=x.sub&&c.despesas.find(q=>q.id===x.sub);if(al){const ms=mesesRestantes(al,de);al.pular=[...(al.pular||[]),...ms]}
+      const al=x.sub&&c.despesas.find(q=>q.id===x.sub);if(al){const ms=subMeses(al,de,n);al.pular=[...(al.pular||[]),...ms]}
       if(+x.lim>0)cc.limite=+x.lim;
       /* quanto de cada parcela fica a mais da fatura: tudo (soma), nada (teto), o que não cabe no livre (livre) ou o valor escolhido (parte) */
       const acima=m=>x.modo==='soma'?pv:x.modo==='parte'?Math.min(pv,Math.max(0,+x.acima||0)):x.modo==='livre'?Math.max(0,pv-cartao(c,cc,m).livre):0;
@@ -783,6 +783,8 @@ function simular(s,sims){
     if(f>EPS){(c.limSug??={})[cc.id]={antes:+cc.limite,falta:f};cc.limite=Math.ceil((+cc.limite+f)/50)*50}}
   return c;
 }
+/* meses de uma despesa que a compra no cartão substitui (mensal: os n meses da compra) */
+const subMeses=(x,de,n)=>x.tipo==='Mensal'?Array.from({length:Math.max(1,+n||1)},(_,k)=>add(de,k)).filter(m=>occ(x,m)):mesesRestantes(x,de);
 /* antecipar q últimas parcelas (no ciclo atual, se anual), pagando em "de" */
 function mesesRestantes(x,de){
   const r=[];if(x.tipo==='Anual'){for(let i=0;i<12;i++){const m=add(de,i),o=occ(x,m);if(o){r.push(m);if(o.k===o.n)break}}return r}
@@ -1146,7 +1148,7 @@ ${simCartoes(at)}
   <div class="tb sec"><table><thead><tr><th>Mês</th><th class="n">Sobra atual</th><th class="n">Sobra simulada</th><th class="n">Impacto no mês</th><th class="n">Saldo atual</th><th class="n">Saldo simulado</th></tr></thead><tbody>${A.map((r,i)=>{const b=B[i],d=b.sobra-r.sobra,c=v=>v<-EPS?'neg':'';return`<tr><td>${mc(r.m)}</td><td class="n ${c(r.sobra)}">${num(r.sobra)}</td><td class="n ${c(b.sobra)}">${num(b.sobra)}</td><td class="n ${d<-EPS?'neg':d>EPS?'pos':'mut'}">${Math.abs(d)<EPS?'—':num(d)}</td><td class="n ${c(r.fim)}">${num(r.fim)}</td><td class="n ${c(b.fim)}">${num(b.fim)}</td></tr>`}).join('')}</tbody></table></div>`;
 };
 
-const VERSAO='19/12 14h15';
+const VERSAO='19/12 14h25';
 const limMax=c=>c.limMax!=null?+c.limMax:c.id==='inter'?8000:null;
 /* efeito das simulações de compra no cartão: fatura, limite livre e alimentação mês a mês */
 function simCartoes(at){
@@ -1396,7 +1398,7 @@ async function editaEf(sid,i){
   if(x.k==='muda')c=[{k:'alvo',l:'O que muda',t:'select',op:[...aE,...aD],v:x.alvo,w:1},{k:'v',l:'Novo valor mensal',t:'money',v:x.v,ob:1},de];
   if(x.k==='fim')c=[{k:'alvo',l:'O que termina',t:'select',op:[...aE,...aD],v:x.alvo,w:1},{...de,l:'Primeiro mês sem'}];
   if(x.k==='antecipa')c=[{k:'alvo',l:'Qual parcelamento',t:'select',op:pa,v:x.alvo,w:1},{k:'q',l:'Quantas parcelas (as últimas)',t:'number',v:x.q,ob:1},{k:'desc',l:'Desconto (%)',t:'number',v:x.desc},{...de,l:'Pagar em'}];
-  if(x.k==='cartao'){const sub=S.despesas.filter(d=>!d.cartao&&!d.fatura&&!d.calc&&['Parcelada','Anual','Única'].includes(d.tipo)).map(d=>[d.id,d.nome]);
+  if(x.k==='cartao'){const sub=S.despesas.filter(d=>!d.cartao&&!d.fatura&&!d.calc&&d.ativo!==false).map(d=>[d.id,d.nome+(d.tipo==='Mensal'?' (mensal)':'')]);
     c=[{k:'cartao',l:'Cartão',t:'select',op:S.cartoes.map(q=>[q.id,q.nome]),v:x.cartao,w:1},{k:'sub',l:'Paga no cartão uma despesa que já existe?',t:'select',op:[['','Não, é uma compra nova'],...sub],v:x.sub||'',w:1},{k:'v',l:'Valor total',t:'money',v:x.v,ob:1},{k:'n',l:'Parcelas no cartão',t:'number',v:x.n,ob:1},{...de,l:'Mês da compra'},
       {k:'modo',l:'Como a parcela entra na fatura',t:'select',w:1,v:x.modo,op:[['livre','Dentro da fatura (fica em vermelho se passar do teto)'],['soma','Além da fatura (a parcela fica por fora do teto)']]},{k:'lim',l:'Limite total que quero testar (vazio = o app calcula o necessário)',t:'money',v:x.lim,w:1}]}
   const o=await form('Editar efeito',c);if(!o)return;
@@ -1412,10 +1414,10 @@ async function novaSim(k,sid){
   if(k==='trab'){o=await form('Nova receita',[...nm('Segundo trabalho'),v('Valor por mês'),{k:'n',l:'Por quantos meses? (vazio = sem fim)',t:'number',v:''},de,{k:'trib',l:'Receita da PJ (paga imposto)',t:'check',v:true,w:1}]);if(o)ef=[{k:'novaR',v:o.v,n:o.n,de:o.de,trib:o.trib}]}
   if(k==='fimpj'){o=await form('Encerrar',[...nm('Encerrar contrato PJ'),{k:'alvo',l:'O que termina',t:'select',op:[...aE,...aD],w:1},{...de,l:'Primeiro mês sem'}]);if(o)ef=[{k:'fim',alvo:o.alvo,de:o.de}]}
   if(k==='ant'){o=await form('Antecipar parcelas',[...nm('Antecipar parcelas'),{k:'alvo',l:'Qual parcelamento',t:'select',op:pa,w:1},{k:'q',l:'Quantas parcelas (as últimas)',t:'number',v:6,ob:1},{k:'desc',l:'Desconto (%)',t:'number',v:0},{...de,l:'Pagar em'}]);if(o)ef=[{k:'antecipa',alvo:o.alvo,q:o.q,desc:o.desc||0,de:o.de}]}
-  if(k==='cart'){const ca=S.cartoes,ci=ca.find(c=>c.id==='inter')||ca[0],sub=S.despesas.filter(d=>!d.cartao&&!d.fatura&&!d.calc&&['Parcelada','Anual','Única'].includes(d.tipo)).map(d=>[d.id,d.nome]);
-    o=await form('Compra no cartão',[...nm('IPVA no cartão'),{k:'cartao',l:'Cartão',t:'select',op:ca.map(c=>[c.id,c.nome]),v:ci&&ci.id,w:1},{k:'sub',l:'Paga no cartão uma despesa que já existe? (ex.: IPVA)',t:'select',op:[['','Não, é uma compra nova'],...sub],w:1},{k:'v',l:'Valor total (vazio = o que falta da despesa escolhida)',t:'money'},{k:'n',l:'Parcelas no cartão',t:'number',v:6,ob:1},{...de,l:'Mês da compra'},
+  if(k==='cart'){const ca=S.cartoes,ci=ca.find(c=>c.id==='inter')||ca[0],sub=S.despesas.filter(d=>!d.cartao&&!d.fatura&&!d.calc&&d.ativo!==false).map(d=>[d.id,d.nome+(d.tipo==='Mensal'?' (mensal)':'')]);
+    o=await form('Compra no cartão',[...nm('IPVA no cartão'),{k:'cartao',l:'Cartão',t:'select',op:ca.map(c=>[c.id,c.nome]),v:ci&&ci.id,w:1},{k:'sub',l:'Paga no cartão uma despesa que já existe? (ex.: IPVA)',t:'select',op:[['','Não, é uma compra nova'],...sub],w:1},{k:'v',l:'Valor total (vazio = o que falta da despesa escolhida; mensal: valor × parcelas)',t:'money'},{k:'n',l:'Parcelas no cartão',t:'number',v:6,ob:1},{...de,l:'Mês da compra'},
       {k:'modo',l:'Como a parcela entra na fatura',t:'select',w:1,v:'livre',op:[['livre','Dentro da fatura (fica em vermelho se passar do teto)'],['soma','Além da fatura (a parcela fica por fora do teto)']]},{k:'lim',l:'Limite total que quero testar (vazio = o app calcula o necessário)',t:'money',w:1}],'Simular','<p class="mut" style="margin-bottom:12px">Deixe o limite vazio e o aplicativo mostra quanto de limite total você precisa pedir ao banco para a compra caber.</p>');
-    if(o){if(!(o.v>0)&&o.sub){const d=S.despesas.find(q=>q.id===o.sub);o.v=soma(mesesRestantes(d,o.de),m=>vig(d.vals,m))}if(!(o.v>0))return aviso('Informe o valor total ou escolha a despesa que vai para o cartão.');
+    if(o){if(!(o.v>0)&&o.sub){const d=S.despesas.find(q=>q.id===o.sub);o.v=soma(subMeses(d,o.de,o.n),m=>vig(d.vals,m))}if(!(o.v>0))return aviso('Informe o valor total ou escolha a despesa que vai para o cartão.');
       ef=[{k:'cartao',cartao:o.cartao,sub:o.sub||null,v:o.v,n:Math.max(1,o.n),de:o.de,modo:o.modo,lim:o.lim||null,acima:o.acima||null}]}}
   if(!o)return;
   mut(sid?'Efeito adicionado à simulação':'Simulação criada: '+o.nome,()=>{if(sid)S.simulacoes.find(x=>x.id===sid).ef.push(...ef);else S.simulacoes.push({id:uid(),nome:o.nome,ativa:true,ef})});

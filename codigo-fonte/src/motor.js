@@ -268,7 +268,7 @@ function simular(s,sims){
     const tipo=x.n>1?'Parcelada':x.n==1?'Única':'Mensal';
     if(x.k==='novaD')c.despesas.push({id,nome,cat:'Simulação',tipo,vals:[{de,v:+x.v}],ini:de,n:+x.n||null,dia:10,ativo:true});
     if(x.k==='cartao'){const cc=c.cartoes.find(q=>q.id===x.cartao);if(!cc)continue;const n=Math.max(1,+x.n||1),pv=+x.v/n;
-      const al=x.sub&&c.despesas.find(q=>q.id===x.sub);if(al){const ms=mesesRestantes(al,de);al.pular=[...(al.pular||[]),...ms]}
+      const al=x.sub&&c.despesas.find(q=>q.id===x.sub);if(al){const ms=subMeses(al,de,n);al.pular=[...(al.pular||[]),...ms]}
       if(+x.lim>0)cc.limite=+x.lim;
       /* quanto de cada parcela fica a mais da fatura: tudo (soma), nada (teto), o que não cabe no livre (livre) ou o valor escolhido (parte) */
       const acima=m=>x.modo==='soma'?pv:x.modo==='parte'?Math.min(pv,Math.max(0,+x.acima||0)):x.modo==='livre'?Math.max(0,pv-cartao(c,cc,m).livre):0;
@@ -289,6 +289,8 @@ function simular(s,sims){
     if(f>EPS){(c.limSug??={})[cc.id]={antes:+cc.limite,falta:f};cc.limite=Math.ceil((+cc.limite+f)/50)*50}}
   return c;
 }
+/* meses de uma despesa que a compra no cartão substitui (mensal: os n meses da compra) */
+const subMeses=(x,de,n)=>x.tipo==='Mensal'?Array.from({length:Math.max(1,+n||1)},(_,k)=>add(de,k)).filter(m=>occ(x,m)):mesesRestantes(x,de);
 /* antecipar q últimas parcelas (no ciclo atual, se anual), pagando em "de" */
 function mesesRestantes(x,de){
   const r=[];if(x.tipo==='Anual'){for(let i=0;i<12;i++){const m=add(de,i),o=occ(x,m);if(o){r.push(m);if(o.k===o.n)break}}return r}
