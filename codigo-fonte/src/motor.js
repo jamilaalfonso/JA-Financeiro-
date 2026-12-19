@@ -279,6 +279,10 @@ function simular(s,sims){
     if(x.k==='muda')alvo.vals=setVig(alvo.vals,de,+x.v);
     if(x.k==='antecipa')antecipar(c,alvo,de,+x.q||999,+x.desc||0,id);
   }
+  /* limite sugerido: quando a simulação não informa o limite, calcula o mínimo para tudo caber */
+  for(const sim of sims)for(const x of sim.ef){if(x.k!=='cartao'||+x.lim>0)continue;const cc=c.cartoes.find(q=>q.id===x.cartao);if(!cc||!cc.limite)continue;
+    const P=planoCartao(c,cc,Math.max(14,(+x.n||1)+3)),f=Math.max(0,...P.filter(k=>k.m>=x.de).map(k=>-(k.fimLim??0)));
+    if(f>EPS){(c.limSug??={})[cc.id]={antes:+cc.limite,falta:f};cc.limite=Math.ceil((+cc.limite+f)/50)*50}}
   return c;
 }
 /* antecipar q últimas parcelas (no ciclo atual, se anual), pagando em "de" */
