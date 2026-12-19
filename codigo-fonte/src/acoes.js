@@ -19,10 +19,12 @@ const fgav=()=>$('#gav').classList.remove('on');
 
 async function editaDesp(id){
   const x=id?D(id):null,m=ui.m,esp=x&&(x.calc||x.fatura);
-  const o=await form(x?'Editar despesa':'Nova despesa',[
+  const pt=x&&['Parcelada','Anual'].includes(x.tipo)&&x.n?vig(x.vals,m)*x.n:null;
+  const pr=form(x?'Editar despesa':'Nova despesa',[
     {k:'nome',l:'Descrição',v:x?.nome,ob:1,w:1},{k:'cat',l:'Categoria',t:'select',op:S.categorias,v:x?.cat||'Outros'},
     {k:'tipo',l:'Tipo',t:'select',v:x?.tipo||'Mensal',op:['Mensal','Parcelada','Única',['Anual','Anual (volta todo ano)']]},
-    {k:'v',l:x?.fatura?'Teto planejado da fatura':'Valor previsto',t:'money',v:x?vig(x.vals,m):null,ob:!x?.calc,se:()=>!x?.calc,aj:'Nas parceladas, o valor de cada parcela.'},
+    {k:'tot',l:'Valor total',t:'money',v:pt,se:g=>['Parcelada','Anual'].includes(g('tipo')),aj:'Dividido pelo número de parcelas.'},
+    {k:'v',l:x?.fatura?'Teto planejado da fatura':'Valor previsto',t:'money',v:x?vig(x.vals,m):null,ob:!x?.calc,se:()=>!x?.calc,aj:'Nas parceladas e anuais, o valor de cada parcela.'},
     ...(x&&!x.calc?[{k:'esc',l:'Se o valor mudou, aplicar',t:'select',v:'de',op:[['de',`de ${mc(m)} em diante`],['so',`só em ${mc(m)}`],['tudo','em todos os meses']]}]:[]),
     {k:'dia',l:'Dia de vencimento',t:'number',v:x?.dia??10,ob:1},
     {k:'ini',l:'Competência inicial',t:'month',v:x?x.ini||'':m,ob:0},
@@ -31,7 +33,15 @@ async function editaDesp(id){
     ...(esp?[]:[{k:'forma',l:'Forma de pagamento',t:'select',v:x?.cartao?'c:'+x.cartao:x?.forma||'Conta',op:['Conta','Pix','Boleto','Débito automático','Dinheiro',...S.cartoes.map(c=>['c:'+c.id,'Cartão '+c.nome+' (entra na fatura)'])]},
     {k:'vinc',l:'Vir do acerto da §F§',t:'select',w:1,v:x?.vinculo?.item||'',op:[['','Não, valor próprio'],...S.acerto.itens.map(i=>[i.id,'Usar o valor de '+i.nome])]},{k:'vate',l:'Vínculo válido até (opcional)',t:'month',v:x?.vinculo?.ate||'',se:g=>g('vinc')}]),
     {k:'obs',l:'Observações',t:'area',v:x?.obs,w:1}]);
+  { /* valor total ÷ parcelas = valor de cada parcela (e o contrário) */
+    const T=$('#f_tot'),V=$('#f_v'),N=$('#f_n'),G=$('#f_tipo');
+    if(T&&V&&N){const par=()=>['Parcelada','Anual'].includes(G.value);
+      const deTot=()=>{const a=ler(T.value),n=+N.value;if(par()&&a>0&&n>0)V.value=num(a/n)};
+      const deV=()=>{const a=ler(V.value),n=+N.value;if(par()&&a>0&&n>0)T.value=num(a*n)};
+      T.addEventListener('input',deTot);N.addEventListener('input',()=>ler(T.value)>0?deTot():deV());V.addEventListener('input',deV)}}
+  const o=await pr;
   if(!o)return;
+  if(['Parcelada','Anual'].includes(o.tipo)&&o.tot>0&&o.n>0)o.v=o.tot/o.n;
   if(o.tipo!=='Mensal'&&!o.ini)return aviso('Informe a competência inicial.');if(['Parcelada','Anual'].includes(o.tipo)&&!(o.n>0))return aviso('Informe o número de parcelas.');
   mut(x?`Despesa alterada: ${o.nome}`:`Despesa criada: ${o.nome}`,()=>{
     const d=x||{id:uid(),vals:[],ativo:true};Object.assign(d,{nome:o.nome,cat:o.cat,tipo:o.tipo,dia:o.dia,ini:o.ini||null,fim:o.fim||null,n:o.n||null,obs:o.obs});
