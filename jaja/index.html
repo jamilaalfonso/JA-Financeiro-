@@ -1234,6 +1234,8 @@ function tCfg(){const c=S.config,n=NM(),y=+ui.m.slice(0,4);
 function tBkp(){const c=S.config,ok=typeof syncOk==='function'&&syncOk();
   return topo('Backup e Restauração','',false)+`<div class="g2"><div class="card"><h3>Backup completo</h3><p class="mut" style="margin:6px 0 12px">Um único arquivo com todos os meses, configurações, lançamentos, pagamentos, repasses, fechamentos, anexos e documentos originais.${c.ultimoBackup?' Último: '+new Date(c.ultimoBackup).toLocaleString('pt-BR',{timeZone:TZ})+'.':''}</p>
    <div class="lin">${bt('Fazer backup completo','backup','','p')}${bt('Restaurar backup','restaura')}</div>
+   <label id="rsZona" style="display:block;margin-top:12px;border:2px dashed var(--bd,#cbb);border-radius:12px;padding:16px;text-align:center;cursor:pointer">Ou <b>arraste o arquivo de backup para cá</b> / clique aqui para escolher<input id="rsArq" type="file" style="display:none"></label>
+   <div id="rsSt" class="pq" style="margin-top:8px;white-space:pre-line"></div>
    <h3 style="margin-top:18px">Backup automático em pasta</h3><p class="mut pq" style="margin:6px 0 10px">No Chrome/Edge do computador, escolha uma pasta (ex.: OneDrive ou Google Drive para computador). O aplicativo grava uma cópia por dia nela sempre que houver alterações.</p>
    <div class="lin">${window.showDirectoryPicker?bt(ui.pasta?'Pasta: '+esc(ui.pasta)+(ui.pastaOk?'':' (toque para liberar)'):'Escolher pasta','pasta',''):'<span class="mut pq">Este navegador não permite gravar em pasta (comum no celular). Use o backup manual.</span>'}</div>
    <h3 style="margin-top:18px">Google Drive</h3><p class="mut pq" style="margin:6px 0 10px">${ok?(lsg('jas-conta')?'Conectado como '+esc(lsg('jas-conta'))+'. Os dados sincronizam sozinhos entre computador e celular.':'Entre com a mesma conta do J.A | Gestão Financeira. Os dados ficam no seu Drive, num arquivo que só este aplicativo enxerga.'):'Disponível na versão instalada pelo GitHub Pages (mesmo login do J.A).'}</p>
@@ -1936,10 +1938,18 @@ async function backupCompleto(){aviso('Preparando backup…');const p=await paco
 async function aplicaPacote(p,origem){if(!p||p.app!=='jasmine-cuidados'||!p.dados||!p.dados.babas)throw Error('Este arquivo não é um backup do Controle BÁ / Jaja.');
   const d=p.dados;migrar(d);for(const a of p.anexos||[])await anxPut({id:a.id,nome:a.nome,tipo:a.tipo,ts:a.ts,ref:a.ref,blob:b64blob(a.b64,a.tipo)});
   mut('Backup restaurado: '+origem,()=>{const l=S.log;S=d;S.log=[...(d.log||[])].slice(0,1500)})}
-async function restaurar(){const[f]=await escolheArq('');if(!f)return;let p;try{p=JSON.parse((await f.text()).replace(/^\uFEFF/,''))}catch(e){return aviso('Não consegui ler este arquivo ('+f.name+'). Confira se é o backup .json do Controle BÁ / Jaja.')}
-  if(!p||p.app!=='jasmine-cuidados')return aviso('Este arquivo não é um backup do Controle BÁ / Jaja.');
-  if(!await confirma('Restaurar backup',`Backup de ${new Date(p.geradoEm).toLocaleString('pt-BR',{timeZone:TZ})} com ${Object.keys(p.dados.dias).length} dias lançados e ${(p.anexos||[]).length} anexos. Os dados atuais serão trocados pelos do backup (dá para desfazer logo depois).`,'Restaurar',1))return;
-  try{await aplicaPacote(p,f.name);await salvar();ui.tela='dash';render();aviso(`Backup restaurado: ${Object.keys(S.dias||{}).length} dias, ${S.babas.length} babá(s): ${S.babas.map(b=>b.nome).join(', ')}.`,0,0,12000)}catch(e){console.error(e);aviso('Não consegui restaurar: '+(e&&e.message||e))}}
+function rsMsg(t,erro){const e=document.getElementById('rsSt');if(e){e.textContent=t;e.style.color=erro?'#b3261e':''}if(erro)aviso(t,0,0,12000)}
+async function restaurar(f){if(!f){[f]=await escolheArq('');if(!f)return}
+  rsMsg('Lendo o arquivo '+f.name+' ('+Math.round(f.size/1024)+' KB)…');let p;
+  try{p=JSON.parse((await f.text()).replace(/^\uFEFF/,''))}catch(e){return rsMsg('Não consegui ler o arquivo '+f.name+'. Ele precisa ser o backup .json do Controle BÁ / Jaja (Controle_BA_Jaja_backup_completo_….json).',1)}
+  if(!p||p.app!=='jasmine-cuidados'||!p.dados)return rsMsg('O arquivo '+f.name+' não é um backup do Controle BÁ / Jaja.',1);
+  const nd=Object.keys(p.dados.dias||{}).length;
+  if(S.babas.length||Object.keys(S.dias||{}).length){if(!await confirma('Restaurar backup',`Backup de ${new Date(p.geradoEm).toLocaleString('pt-BR',{timeZone:TZ})} com ${nd} dias lançados e ${(p.anexos||[]).length} anexos. Os dados atuais serão trocados pelos do backup (dá para desfazer logo depois).`,'Restaurar'))return rsMsg('Restauração cancelada.')}
+  rsMsg('Restaurando '+nd+' dias…');
+  try{await aplicaPacote(p,f.name);await salvar();const t=`Backup restaurado: ${Object.keys(S.dias||{}).length} dias, babás: ${S.babas.map(b=>b.nome).join(', ')}.`;ui.tela='dash';render();aviso(t,0,0,12000)}catch(e){console.error(e);rsMsg('Não consegui restaurar: '+(e&&e.message||e),1)}}
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='rsArq'&&e.target.files[0])restaurar(e.target.files[0])});
+document.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('#rsZona'))e.preventDefault()});
+document.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest('#rsZona');if(!z)return;e.preventDefault();const f=e.dataTransfer.files[0];if(f)restaurar(f)});
 async function escolhePasta(){try{const h=await showDirectoryPicker({mode:'readwrite'});await kp('pasta',h);ui.pasta=h.name;ui.pastaOk=true;await gravaPasta(true);render()}catch(e){if(e.name!=='AbortError')aviso('O navegador não permitiu usar esta pasta.')}}
 async function gravaPasta(falar){try{const h=await kg('pasta');if(!h||!h.queryPermission||await h.queryPermission({mode:'readwrite'})!=='granted')return;const a=await h.getFileHandle(`Controle_BA_Jaja_backup_completo_${hoje()}.json`,{create:true}),w=await a.createWritable();await w.write(JSON.stringify(await pacote()));await w.close();S.config.ultimoBackup=Date.now();await kp('estado',S);if(falar)aviso('Backup gravado na pasta.')}catch(e){if(falar)aviso('Não consegui gravar na pasta.')}}
 document.addEventListener('pointerdown',async()=>{if(!ui.pasta||ui.pastaOk||ui.pedindo)return;ui.pedindo=true;try{const h=await kg('pasta');ui.pastaOk=h&&await h.requestPermission({mode:'readwrite'})==='granted';if(ui.pastaOk)await gravaPasta(false)}catch(e){}},true);
