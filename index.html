@@ -1417,7 +1417,7 @@ const A={
   snova:v=>novaSim(v),smais:v=>novaSim(null,v),sdel:v=>{const x=S.simulacoes.find(z=>z.id===v);mut('Simulação excluída: '+x.nome,()=>{lixo('simulação',x.nome,'simulacoes',x);S.simulacoes=S.simulacoes.filter(z=>z!==x)})},
   async sof(v){const x=S.simulacoes.find(z=>z.id===v);if(!await confirma('Tornar oficial','Os lançamentos desta simulação passam a fazer parte das suas despesas e receitas.','Tornar oficial'))return;mut('Simulação virou dado oficial: '+x.nome,()=>{S=Object.assign(S,simular(S,[x]));for(const L of[S.despesas,S.entradas])for(const d of L)if(String(d.id).startsWith('sim')){d.id=uid();d.nome=d.nome.replace('[Simulação] ','');if(d.cat==='Simulação')d.cat='Outros'}S.simulacoes=S.simulacoes.filter(z=>z.id!==v)})},
   async backup(){const ok=await gravarArq(JSONB(),`JA_copia_de_seguranca_${isoHoje()}.json`,{description:'Cópia de segurança',accept:{'application/json':['.json']}});if(ok){S.config.ultimoBackup=Date.now();salvar();render();aviso('Cópia de segurança salva.')}},
-  restaura(){arquivo('.json',async f=>{let d;try{d=JSON.parse(await f.text());d=d.dados||d;if(!d.despesas||!d.acerto)throw 0}catch(e){return aviso('Este arquivo não é uma cópia de segurança do aplicativo.')}
+  restaura(){arquivo('',async f=>{let d;try{d=JSON.parse((await f.text()).replace(/^\uFEFF/,''));d=d.dados||d;if(!d.despesas||!d.acerto)throw 0}catch(e){return aviso('Este arquivo não é uma cópia de segurança do aplicativo.')}
     if(await confirma('Restaurar cópia','Os dados atuais serão trocados pelos desta cópia. Dá para desfazer logo depois.','Restaurar'))mut('Cópia restaurada: '+f.name,()=>{const l=S.log;S=d;migrar(S);S.log=[...l,...(d.log||[])].slice(0,800)})})},
   async pasta(){try{const h=await showDirectoryPicker({mode:'readwrite'});await kp('pasta',h);ui.pasta=h.name;ui.pastaOk=true;await gravaPasta(true);render()}catch(e){if(e.name!=='AbortError')aviso('O navegador não permitiu usar esta pasta.')}},
   async pastaok(){const h=await kg('pasta');ui.pastaOk=h&&await h.requestPermission({mode:'readwrite'})==='granted';if(ui.pastaOk)await gravaPasta(true);render()},
@@ -1428,7 +1428,7 @@ const A={
 /* valor digitado vale só para o mês aberto */
 function fixaMes(id,v){const p=S.previsoes.find(x=>x.id===id),n={modo:'valor',a:v,b:0,c:0,sobra:false};if(p.mes)Object.assign(p,n);else(p.aj??={})[ui.m]=n}
 const htmlCom=s=>SRC.replace(/(<script id="seed"[^>]*>)[\s\S]*?(<\/script>)/,(_,a,b)=>a+JSON.stringify({...s,foto:Date.now(),log:[]}).replace(/</g,'\\u003c')+b);
-function arquivo(tipo,f){const i=document.createElement('input');i.type='file';i.accept=tipo;i.id='arq';i.style.display='none';i.onchange=()=>{if(i.files[0])f(i.files[0]);i.remove()};$('#arq')?.remove();document.body.append(i);i.click()}
+function arquivo(tipo,f){const i=document.createElement('input');i.type='file';if(tipo)i.accept=tipo;i.id='arq';i.style.display='none';i.onchange=()=>{if(i.files[0])f(i.files[0]);i.remove()};$('#arq')?.remove();document.body.append(i);i.click()}
 /* cópia automática: na pasta escolhida; sem pasta, um arquivo por dia em Downloads */
 let pedindo=false;
 function autoCopia(){if(ui.pasta||(typeof syncOk==='function'&&syncOk()&&lsg('ja-conta')))return;const h=isoHoje();if(S.config.ultimoAuto===h)return;S.config.ultimoAuto=h;S.config.ultimoBackup=Date.now();salvar();baixar(JSONB(),`JA_copia_de_seguranca_${h}.json`);aviso('Cópia de segurança do dia salva em Downloads.')}
