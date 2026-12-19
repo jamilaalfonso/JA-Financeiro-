@@ -982,7 +982,7 @@ T.inicio=()=>{
   prox.sort((a,b)=>a.data<b.data?-1:1);
   const pen=[];if(syncOk()&&!lsg('ja-conta'))pen.push(`Entre com a sua conta Google para salvar no Drive e usar no celular. ${bt('Entrar com Google','entrar','','s')}`);if(!S.config.nomes)pen.push(`Informe os nomes da família usados no acerto mensal. ${bt('Informar','nomes','','s')}`);
   for(const c of S.contas)if(c.saldo==null)pen.push(`Informe o saldo da <b>${esc(c.nome)}</b>: por enquanto ela conta como zero. ${bt('Informar','saldo',`data-v="${c.id}"`,'s')}`);
-  if(window.showDirectoryPicker&&!ui.pasta)pen.push(`Escolha uma vez a pasta das cópias de segurança e o aplicativo passa a salvar nela sozinho. ${bt('Escolher pasta','pasta','','s')}`);else if(ui.pasta&&!ui.pastaOk)pen.push(`Para salvar a cópia na pasta <b>${esc(ui.pasta)}</b>, permita o acesso. ${bt('Permitir','pastaok','','s')}`);
+  if(window.showDirectoryPicker&&!ui.pasta&&!(syncOk()&&lsg('ja-conta')))pen.push(`Escolha uma vez a pasta das cópias de segurança e o aplicativo passa a salvar nela sozinho. ${bt('Escolher pasta','pasta','','s')}`);else if(ui.pasta&&!ui.pastaOk)pen.push(`Para salvar a cópia na pasta <b>${esc(ui.pasta)}</b>, permita o acesso. ${bt('Permitir','pastaok','','s')}`);
   const venc=prox.filter(x=>x.data<isoHoje());if(venc.length)pen.push(`${venc.length} lançamento(s) com data já passada sem baixa. ${bt('Dar baixa nos que já aconteceram','baixa','','s')}`);
   return topo(NM().U?'Olá, §U§':'Olá',`${ml(H)} · hoje é ${dt(isoHoje())}`,bt('Novo gasto no cartão','compra','','p')+bt('Salvar cópia de segurança','backup','','v'))+
   pen.map(p=>`<div class="av"><span>${p}</span></div>`).join('')+
