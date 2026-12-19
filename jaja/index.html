@@ -1936,7 +1936,7 @@ async function backupCompleto(){aviso('Preparando backup…');const p=await paco
 async function aplicaPacote(p,origem){if(!p||p.app!=='jasmine-cuidados'||!p.dados||!p.dados.babas)throw Error('Este arquivo não é um backup do Controle BÁ / Jaja.');
   const d=p.dados;migrar(d);for(const a of p.anexos||[])await anxPut({id:a.id,nome:a.nome,tipo:a.tipo,ts:a.ts,ref:a.ref,blob:b64blob(a.b64,a.tipo)});
   mut('Backup restaurado: '+origem,()=>{const l=S.log;S=d;S.log=[...(d.log||[])].slice(0,1500)})}
-async function restaurar(){const[f]=await escolheArq('.json,application/json');if(!f)return;let p;try{p=JSON.parse((await f.text()).replace(/^\uFEFF/,''))}catch(e){return aviso('Arquivo inválido.')}
+async function restaurar(){const[f]=await escolheArq('');if(!f)return;let p;try{p=JSON.parse((await f.text()).replace(/^\uFEFF/,''))}catch(e){return aviso('Arquivo inválido.')}
   if(!p||p.app!=='jasmine-cuidados')return aviso('Este arquivo não é um backup do Controle BÁ / Jaja.');
   if(!await confirma('Restaurar backup',`Backup de ${new Date(p.geradoEm).toLocaleString('pt-BR',{timeZone:TZ})} com ${Object.keys(p.dados.dias).length} dias lançados e ${(p.anexos||[]).length} anexos. Os dados atuais serão trocados pelos do backup (dá para desfazer logo depois).`,'Restaurar',1))return;
   try{await aplicaPacote(p,f.name)}catch(e){aviso(e.message)}}
