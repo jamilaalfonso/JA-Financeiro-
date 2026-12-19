@@ -267,6 +267,11 @@ function simular(s,sims){
     const id='sim'+sim.id+i,de=x.de,nome='[Simulação] '+(x.nome||sim.nome);
     const tipo=x.n>1?'Parcelada':x.n==1?'Única':'Mensal';
     if(x.k==='novaD')c.despesas.push({id,nome,cat:'Simulação',tipo,vals:[{de,v:+x.v}],ini:de,n:+x.n||null,dia:10,ativo:true});
+    if(x.k==='cartao'){const cc=c.cartoes.find(q=>q.id===x.cartao);if(!cc)continue;const n=Math.max(1,+x.n||1),pv=+x.v/n;
+      const al=x.sub&&c.despesas.find(q=>q.id===x.sub);if(al){const ms=mesesRestantes(al,de);al.pular=[...(al.pular||[]),...ms]}
+      if(+x.lim>0)cc.limite=+x.lim;
+      if(x.modo==='soma'){cc.tetos??={};for(let k=0;k<n;k++){const m=add(de,k);cc.tetos[m]=tetoDe(c,cc,m)+pv}}
+      c.despesas.push({id,nome,cat:'Compras parceladas',tipo:n>1?'Parcelada':'Única',vals:[{de,v:pv}],ini:de,n,dia:cc.vence,ativo:true,forma:'Cartão',cartao:cc.id});continue}
     if(x.k==='novaR')c.entradas.push({id,nome,tipo,vals:[{de,v:+x.v}],ini:de,n:+x.n||null,dia:5,trib:!!x.trib,ativo:true});
     const alvo=c.despesas.find(q=>q.id===x.alvo)||c.entradas.find(q=>q.id===x.alvo);
     if(!alvo)continue;

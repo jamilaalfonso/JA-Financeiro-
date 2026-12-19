@@ -155,7 +155,7 @@ async function recAcerto(m,i){
 }
 async function novaSim(k,sid){
   const m=add(mesReal(S),1),aD=S.despesas.filter(d=>!d.fatura&&!d.calc).map(d=>[d.id,d.nome]),aE=S.entradas.map(d=>[d.id,'Receita: '+d.nome]),pa=S.despesas.filter(d=>['Parcelada','Anual'].includes(d.tipo)&&!d.cartao).map(d=>[d.id,d.nome]);
-  if(!k){const z=await form('Adicionar efeito',[{k:'k',l:'O que muda',t:'select',w:1,op:[['mens','Nova despesa'],['aum','Alterar uma receita ou despesa'],['trab','Nova receita'],['fimpj','Encerrar uma receita ou despesa'],['ant','Antecipar parcelas']]}],'Continuar');if(!z)return;k=z.k}
+  if(!k){const z=await form('Adicionar efeito',[{k:'k',l:'O que muda',t:'select',w:1,op:[['mens','Nova despesa'],['aum','Alterar uma receita ou despesa'],['trab','Nova receita'],['fimpj','Encerrar uma receita ou despesa'],['ant','Antecipar parcelas'],['cart','Compra no cartão']]}],'Continuar');if(!z)return;k=z.k}
   const nm=n=>sid?[]:[{k:'nome',l:'Nome da simulação',v:n,ob:1,w:1}],de={k:'de',l:'A partir de',t:'month',v:m,ob:1},v=(l,d)=>({k:'v',l,t:'money',v:d,ob:1});let o,ef=[];
   if(k==='comp'){o=await form('Compra parcelada',[...nm('Notebook'),v('Valor total'),{k:'n',l:'Parcelas',t:'number',v:10,ob:1},de]);if(o)ef=[{k:'novaD',v:o.v/Math.max(1,o.n),n:Math.max(1,o.n),de:o.de}]}
   if(k==='mens'){o=await form('Nova despesa',[...nm('Nova despesa mensal'),v('Valor por mês'),{k:'n',l:'Por quantos meses? (vazio = sem fim)',t:'number',v:''},de]);if(o)ef=[{k:'novaD',v:o.v,n:o.n,de:o.de}]}
@@ -164,6 +164,11 @@ async function novaSim(k,sid){
   if(k==='trab'){o=await form('Nova receita',[...nm('Segundo trabalho'),v('Valor por mês'),{k:'n',l:'Por quantos meses? (vazio = sem fim)',t:'number',v:''},de,{k:'trib',l:'Receita da PJ (paga imposto)',t:'check',v:true,w:1}]);if(o)ef=[{k:'novaR',v:o.v,n:o.n,de:o.de,trib:o.trib}]}
   if(k==='fimpj'){o=await form('Encerrar',[...nm('Encerrar contrato PJ'),{k:'alvo',l:'O que termina',t:'select',op:[...aE,...aD],w:1},{...de,l:'Primeiro mês sem'}]);if(o)ef=[{k:'fim',alvo:o.alvo,de:o.de}]}
   if(k==='ant'){o=await form('Antecipar parcelas',[...nm('Antecipar parcelas'),{k:'alvo',l:'Qual parcelamento',t:'select',op:pa,w:1},{k:'q',l:'Quantas parcelas (as últimas)',t:'number',v:6,ob:1},{k:'desc',l:'Desconto (%)',t:'number',v:0},{...de,l:'Pagar em'}]);if(o)ef=[{k:'antecipa',alvo:o.alvo,q:o.q,desc:o.desc||0,de:o.de}]}
+  if(k==='cart'){const ca=S.cartoes,ci=ca.find(c=>c.id==='inter')||ca[0],sub=S.despesas.filter(d=>!d.cartao&&!d.fatura&&!d.calc&&['Parcelada','Anual','Única'].includes(d.tipo)).map(d=>[d.id,d.nome]);
+    o=await form('Compra no cartão',[...nm('IPVA no cartão'),{k:'cartao',l:'Cartão',t:'select',op:ca.map(c=>[c.id,c.nome]),v:ci&&ci.id,w:1},{k:'sub',l:'Paga no cartão uma despesa que já existe? (ex.: IPVA)',t:'select',op:[['','Não, é uma compra nova'],...sub],w:1},{k:'v',l:'Valor total (vazio = o que falta da despesa escolhida)',t:'money'},{k:'n',l:'Parcelas no cartão',t:'number',v:6,ob:1},{...de,l:'Mês da compra'},
+      {k:'modo',l:'Como a parcela entra na fatura',t:'select',w:1,v:'soma',op:[['soma','Soma à fatura: pago a parcela além do teto'],['teto','Dentro do teto: sai da alimentação e do livre']]},{k:'lim',l:'Limite total do cartão'+(ci&&ci.limite?` (hoje ${rs(+ci.limite)})`:''),t:'money',v:ci&&ci.limite,w:1}],'Simular','<p class="mut" style="margin-bottom:12px">Aumente o limite total se a compra não couber no limite de hoje (por exemplo, até R$ 8.000).</p>');
+    if(o){if(!(o.v>0)&&o.sub){const d=S.despesas.find(q=>q.id===o.sub);o.v=soma(mesesRestantes(d,o.de),m=>vig(d.vals,m))}if(!(o.v>0))return aviso('Informe o valor total ou escolha a despesa que vai para o cartão.');
+      ef=[{k:'cartao',cartao:o.cartao,sub:o.sub||null,v:o.v,n:Math.max(1,o.n),de:o.de,modo:o.modo,lim:o.lim||null}]}}
   if(!o)return;
   mut(sid?'Efeito adicionado à simulação':'Simulação criada: '+o.nome,()=>{if(sid)S.simulacoes.find(x=>x.id===sid).ef.push(...ef);else S.simulacoes.push({id:uid(),nome:o.nome,ativa:true,ef})});
 }
