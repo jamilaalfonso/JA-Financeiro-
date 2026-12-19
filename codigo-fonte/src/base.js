@@ -32,11 +32,12 @@ const abrir=()=>new Promise(r=>{try{const q=indexedDB.open('ja-financeiro',1);q.
 const kg=k=>new Promise(r=>{if(!db){try{r(JSON.parse(localStorage.getItem('ja-'+k)))}catch(e){r(null)}return}const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result??null);q.onerror=()=>r(null)});
 const kp=(k,v)=>new Promise(r=>{if(!db){try{localStorage.setItem('ja-'+k,JSON.stringify(v));armaz='local';r(1)}catch(e){armaz='nenhum';r(0)}return}const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>r(1);t.onerror=t.onabort=()=>{armaz='nenhum';r(0)}});
 
-let S,desfazer=[],ui={tela:'inicio',m:null,ab:{}};
+let S,SR=null,SIM=null,desfazer=[],ui={tela:'inicio',m:null,ab:{}};
 let tsv,gravando=Promise.resolve();
-function salvar(){S.savedAt=Date.now();gravando=gravando.then(()=>kp('estado',S)).then(()=>kp('desfazer',desfazer.slice(-15)));clearTimeout(tsv);tsv=setTimeout(()=>gravaPasta(false),4000);if(typeof agendaSync==='function')agendaSync();return gravando}
+function salvar(){if(SR)return gravando;S.savedAt=Date.now();gravando=gravando.then(()=>kp('estado',S)).then(()=>kp('desfazer',desfazer.slice(-15)));clearTimeout(tsv);tsv=setTimeout(()=>gravaPasta(false),4000);if(typeof agendaSync==='function')agendaSync();return gravando}
 /* toda alteração passa por aqui: guarda ponto de desfazer, registra no histórico e salva */
 function mut(desc,fn,quieto){
+  if(SR){aviso('Você está vendo uma simulação. Saia dela para alterar os seus dados.','Sair da simulação',()=>{saiSim();render()});return}
   const antes=JSON.stringify(S);let r;try{r=fn()}catch(e){S=JSON.parse(antes);aviso('Não consegui aplicar: '+e.message);console.error(e);return}
   if(r===false)return;
   desfazer.push({desc,s:antes});if(desfazer.length>30)desfazer.shift();
@@ -89,3 +90,7 @@ function grafico(lab,ser,h=240,L=860){
 }
 document.addEventListener('pointermove',e=>{const g=e.target.closest&&e.target.closest('.gf');$$('.gf .tp').forEach(t=>{if(!g||t.parentNode!==g)t.style.display='none'});if(!g)return;const D=GD[g.dataset.g];if(!D)return;const r=g.getBoundingClientRect(),i=Math.floor(((e.clientX-r.left)/r.width*D.W-D.P.l)/D.cw),t=$('.tp',g);if(i<0||i>=D.lab.length){t.style.display='none';return}
   t.innerHTML=`<b>${D.lab[i]}</b>${D.ser.map(s=>`<br>${esc(s.n)}: ${rs(s.d[i])}`).join('')}`;t.style.display='block';const px=(D.P.l+D.cw*(i+.5))/D.W*r.width;t.style.left=Math.max(0,Math.min(r.width-t.offsetWidth,px-t.offsetWidth/2))+'px';t.style.top='0px'});
+
+/* modo simulação: o aplicativo inteiro mostra os dados com a simulação aplicada; nada é salvo */
+function entraSim(id){if(SR)saiSim();const x=S.simulacoes.find(z=>z.id===id);if(!x)return;SR=S;SIM=x.nome;S=simular(SR,[x]);const m=x.ef.map(q=>q.de).filter(Boolean).sort()[0];if(m&&m>=S.config.inicio)ui.m=m;ui.tela='despesas';render();aviso('Simulação aplicada em todo o aplicativo. Nada é salvo.')}
+function saiSim(){if(!SR)return;S=SR;SR=null;SIM=null}

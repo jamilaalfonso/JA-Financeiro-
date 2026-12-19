@@ -153,6 +153,22 @@ async function recAcerto(m,i){
   if(!o)return;if(!(o.v>0))return aviso('O valor precisa ser maior que zero.');
   mut(`Recebido do §O§ (${mc(m)}): ${rs(o.v)}`,()=>{const L=destino('e',m,'acerto'),n={v:o.v,data:o.data,ts:Date.now(),conta:o.conta,obs:o.obs||''};if(r)L[i]=n;else L.push(n)});
 }
+function editaSim(id){const x=S.simulacoes.find(z=>z.id===id);if(!x)return fgav();
+  gaveta('Editar simulação',`<p style="margin-bottom:10px"><b>${esc(x.nome)}</b> ${bt('Renomear','sren',`data-v="${x.id}"`,'s')}</p>${x.ef.map((q,i)=>`<div class="lin entre" style="padding:9px 0;border-bottom:1px solid var(--ln);gap:8px"><span class="pq">${esc(descEf(q))}</span><span style="white-space:nowrap">${bt('Editar','sefe',`data-v="${x.id}|${i}"`,'s')}<button class="ic" data-a="sefdel" data-v="${x.id}|${i}" aria-label="Remover efeito">✕</button></span></div>`).join('')||'<p class="vz">Sem efeitos.</p>'}<p class="lin" style="margin-top:12px;gap:8px">${bt('+ efeito','smais',`data-v="${x.id}"`,'s')}${bt('Ver no app','sver',`data-v="${x.id}"`,'s')}</p>`)}
+async function editaEf(sid,i){
+  const s=S.simulacoes.find(z=>z.id===sid),x=s&&s.ef[i];if(!x)return;
+  const aD=S.despesas.filter(d=>!d.fatura&&!d.calc).map(d=>[d.id,d.nome]),aE=S.entradas.map(d=>[d.id,'Receita: '+d.nome]),pa=S.despesas.filter(d=>['Parcelada','Anual'].includes(d.tipo)&&!d.cartao).map(d=>[d.id,d.nome]);
+  const de={k:'de',l:'A partir de',t:'month',v:x.de,ob:1},nm={k:'nome',l:'Nome (opcional)',v:x.nome,w:1};let c;
+  if(x.k==='novaD')c=[nm,{k:'v',l:'Valor por mês ou por parcela',t:'money',v:x.v,ob:1},{k:'n',l:'Quantos meses ou parcelas (vazio = sem fim)',t:'number',v:x.n},de];
+  if(x.k==='novaR')c=[nm,{k:'v',l:'Valor por mês',t:'money',v:x.v,ob:1},{k:'n',l:'Por quantos meses? (vazio = sem fim)',t:'number',v:x.n},de,{k:'trib',l:'Receita da PJ (paga imposto)',t:'check',v:x.trib,w:1}];
+  if(x.k==='muda')c=[{k:'alvo',l:'O que muda',t:'select',op:[...aE,...aD],v:x.alvo,w:1},{k:'v',l:'Novo valor mensal',t:'money',v:x.v,ob:1},de];
+  if(x.k==='fim')c=[{k:'alvo',l:'O que termina',t:'select',op:[...aE,...aD],v:x.alvo,w:1},{...de,l:'Primeiro mês sem'}];
+  if(x.k==='antecipa')c=[{k:'alvo',l:'Qual parcelamento',t:'select',op:pa,v:x.alvo,w:1},{k:'q',l:'Quantas parcelas (as últimas)',t:'number',v:x.q,ob:1},{k:'desc',l:'Desconto (%)',t:'number',v:x.desc},{...de,l:'Pagar em'}];
+  if(x.k==='cartao'){const sub=S.despesas.filter(d=>!d.cartao&&!d.fatura&&!d.calc&&['Parcelada','Anual','Única'].includes(d.tipo)).map(d=>[d.id,d.nome]);
+    c=[{k:'cartao',l:'Cartão',t:'select',op:S.cartoes.map(q=>[q.id,q.nome]),v:x.cartao,w:1},{k:'sub',l:'Paga no cartão uma despesa que já existe?',t:'select',op:[['','Não, é uma compra nova'],...sub],v:x.sub||'',w:1},{k:'v',l:'Valor total',t:'money',v:x.v,ob:1},{k:'n',l:'Parcelas no cartão',t:'number',v:x.n,ob:1},{...de,l:'Mês da compra'},
+      {k:'modo',l:'Como a parcela entra na fatura',t:'select',w:1,v:x.modo,op:[['soma','Soma à fatura: pago a parcela além do teto'],['teto','Dentro do teto: sai da alimentação e do livre']]},{k:'lim',l:'Limite total que quero testar (vazio = o app calcula o necessário)',t:'money',v:x.lim,w:1}]}
+  const o=await form('Editar efeito',c);if(!o)return;
+  mut('Simulação alterada: '+s.nome,()=>{const y=s.ef[i];for(const k in o)y[k]=o[k]===''?null:o[k];if(y.k==='novaD'||y.k==='novaR'){if(!y.nome)delete y.nome}if(y.k==='cartao'){y.n=Math.max(1,+y.n||1);if(!(y.lim>0))y.lim=null;if(!y.sub)y.sub=null}});editaSim(sid)}
 async function novaSim(k,sid){
   const m=add(mesReal(S),1),aD=S.despesas.filter(d=>!d.fatura&&!d.calc).map(d=>[d.id,d.nome]),aE=S.entradas.map(d=>[d.id,'Receita: '+d.nome]),pa=S.despesas.filter(d=>['Parcelada','Anual'].includes(d.tipo)&&!d.cartao).map(d=>[d.id,d.nome]);
   if(!k){const z=await form('Adicionar efeito',[{k:'k',l:'O que muda',t:'select',w:1,op:[['mens','Nova despesa'],['aum','Alterar uma receita ou despesa'],['trab','Nova receita'],['fimpj','Encerrar uma receita ou despesa'],['ant','Antecipar parcelas'],['cart','Compra no cartão']]}],'Continuar');if(!z)return;k=z.k}
@@ -174,7 +190,7 @@ async function novaSim(k,sid){
 }
 
 const A={
-  fgav,menu:()=>$('nav').classList.toggle('ab'),ir:v=>{if(ui.m<S.config.inicio)ui.m=S.config.inicio;ui.tela=v;fgav();$('nav').classList.remove('ab');render()},mes:v=>{ui.m=v;render()},ver,ctab:v=>{ui.cart=v;render()},ctabir:v=>{ui.cart=v;A.ir('cartoes')},
+  fgav,menu:()=>$('nav').classList.toggle('ab'),ir:v=>{if(SR&&['simulador','dados'].includes(v))saiSim();if(ui.m<S.config.inicio)ui.m=S.config.inicio;ui.tela=v;fgav();$('nav').classList.remove('ab');render()},mes:v=>{ui.m=v;render()},ver,ctab:v=>{ui.cart=v;render()},ctabir:v=>{ui.cart=v;A.ir('cartoes')},
   tema:()=>{S.config.tema=S.config.tema==='escuro'?'claro':'escuro';salvar();render()},ret:()=>{S.config.ret=!S.config.ret;salvar();render()},
   abre:v=>{ui.ab[v]=!ui.ab[v];render()},desfaz:voltar,
   quita:v=>{const[q,m,id]=v.split('|');id==='acerto'?recAcerto(m):quitar(q,m,id)},
@@ -232,6 +248,10 @@ const A={
     mut('Cartão configurado: '+o.nome,()=>{Object.assign(c,o,{temp:o.temp||0});const d=S.despesas.find(x=>x.fatura===c.id);if(d){d.dia=o.vence;if(Math.abs(vig(d.vals,ui.m)-o.teto)>=EPS)d.vals=setVig(d.vals,ui.m,o.teto)}})},
   async cnovo(){const o=await form('Novo cartão',[{k:'nome',l:'Nome',ob:1},{k:'limite',l:'Limite total',t:'money'},{k:'disp',l:'Limite disponível agora',t:'money',ob:1},{k:'teto',l:'Teto planejado por fatura',t:'money',ob:1},{k:'fecha',l:'Dia de fechamento (0 = último dia)',t:'number',v:0},{k:'vence',l:'Dia de vencimento',t:'number',v:10,ob:1}]);if(o)mut('Cartão criado: '+o.nome,()=>{const id=uid();S.cartoes.push({id,nome:o.nome,limite:o.limite,temp:0,disp:o.disp,dispData:isoHoje(),dispTs:Date.now(),fecha:o.fecha||0,vence:o.vence,teto:o.teto,modoFat:'teto'});S.despesas.push({id:uid(),cat:'Cartões',nome:'Fatura '+o.nome,tipo:'Mensal',vals:[{de:ui.m,v:o.teto}],ini:add(mesReal(S),1),dia:o.vence,ativo:true,forma:'Conta',fatura:id,obs:''})})},
   snova:v=>novaSim(v),smais:v=>novaSim(null,v),sdel:v=>{const x=S.simulacoes.find(z=>z.id===v);mut('Simulação excluída: '+x.nome,()=>{lixo('simulação',x.nome,'simulacoes',x);S.simulacoes=S.simulacoes.filter(z=>z!==x)})},
+  sver:v=>{fgav();entraSim(v)},ssai:()=>{const v=ui.tela;saiSim();ui.tela='simulador';render()},
+  sedit:v=>editaSim(v),sefe:v=>{const[s,i]=v.split('|');editaEf(s,+i)},
+  sefdel:v=>{const[s,i]=v.split('|'),x=S.simulacoes.find(z=>z.id===s);mut('Efeito removido de '+x.nome,()=>{x.ef.splice(+i,1)});editaSim(s)},
+  async sren(v){const x=S.simulacoes.find(z=>z.id===v),o=await form('Renomear simulação',[{k:'nome',l:'Nome',v:x.nome,ob:1,w:1}]);if(o)mut('Simulação renomeada: '+o.nome,()=>{x.nome=o.nome});editaSim(v)},
   async sof(v){const x=S.simulacoes.find(z=>z.id===v);if(!await confirma('Tornar oficial','Os lançamentos desta simulação passam a fazer parte das suas despesas e receitas.','Tornar oficial'))return;mut('Simulação virou dado oficial: '+x.nome,()=>{S=Object.assign(S,simular(S,[x]));for(const L of[S.despesas,S.entradas])for(const d of L)if(String(d.id).startsWith('sim')){d.id=uid();d.nome=d.nome.replace('[Simulação] ','');if(d.cat==='Simulação')d.cat='Outros'}S.simulacoes=S.simulacoes.filter(z=>z.id!==v)})},
   async backup(){const ok=await gravarArq(JSONB(),`JA_copia_de_seguranca_${isoHoje()}.json`,{description:'Cópia de segurança',accept:{'application/json':['.json']}});if(ok){S.config.ultimoBackup=Date.now();salvar();render();aviso('Cópia de segurança salva.')}},
   restaura(){arquivo('',async f=>{let d;try{d=JSON.parse((await f.text()).replace(/^\uFEFF/,''));d=d.dados||d;if(!d.despesas||!d.acerto)throw 0}catch(e){return aviso('Este arquivo não é uma cópia de segurança do aplicativo.')}
@@ -387,5 +407,5 @@ addEventListener('unhandledrejection',e=>{console.error(e.reason);aviso('Algo n�
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
   ui.m=mesReal(S);if(!S.cartoes.length)ui.cart=null;const h=db&&await kg('pasta');if(h&&h.queryPermission){ui.pasta=h.name;ui.pastaOk=await h.queryPermission({mode:'readwrite'})==='granted'}
   render();rodape();
-  document.addEventListener('visibilitychange',async()=>{if(document.hidden||$('#dlg').open||(typeof syncOk==='function'&&syncOk()&&lsg('ja-conta')))return;const n=await kg('estado');if(n&&n.savedAt>S.savedAt){S=n;desfazer=await kg('desfazer')||[];render();aviso('Dados atualizados por outra janela.')}});
+  document.addEventListener('visibilitychange',async()=>{if(document.hidden||SR||$('#dlg').open||(typeof syncOk==='function'&&syncOk()&&lsg('ja-conta')))return;const n=await kg('estado');if(n&&n.savedAt>S.savedAt){S=n;desfazer=await kg('desfazer')||[];render();aviso('Dados atualizados por outra janela.')}});
 })();

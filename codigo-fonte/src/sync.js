@@ -35,7 +35,7 @@ async function envia(dados,nome){
 const vazio=s=>!s.despesas.length&&!s.entradas.length&&!Object.keys(s.acerto.meses).length;
 const marca=(e,falar)=>{SY.estado=e;if(e==='ok'){SY.quando=Date.now();lss('ja-base',String(SY.base))}rodape();if(falar)aviso(falar)};
 /* compara o Drive com o que está neste aparelho e acerta os dois */
-async function sincroniza(falar){
+async function sincroniza(falar){if(SR)return;
   if(!syncOk()||sem()||SY.fila)return;SY.fila=true;marca('indo');
   try{
     const f=await meta(),R=f?+((f.appProperties||{}).savedAt||0):null,L=S.savedAt||0,mudouAqui=L>SY.base;

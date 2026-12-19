@@ -58,6 +58,8 @@ td input.qa{width:100px;min-width:80px;text-align:right;border-color:var(--ln)}
 .marca b{white-space:nowrap;min-width:40px}
 .sy{font-size:12.5px;margin:6px 12px;opacity:.85}.sy.erro,.sy.toque,.sy.vazio{color:#f0cf87}
 details.dt{margin-top:14px;padding:14px 18px}details.dt>summary{list-style:none}details.dt>summary::-webkit-details-marker{display:none}details.dt>summary h3:before{content:'▸ ';color:var(--ouro)}details.dt[open]>summary h3:before{content:'▾ '}
+
+.av.simb{background:#2c5a44;color:#fff;position:sticky;top:0;z-index:5}.av.simb b{color:#f1d58a}
 </style><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icone-192.png"><script src="config.js"></script></head><body>
 <div id="app"><nav aria-label="Menu principal"></nav><main></main></div><aside id="gav" aria-label="Detalhes"></aside><dialog id="dlg"></dialog><div id="avs" role="status"></div>
 <script id="seed" type="application/json">{"v": 11, "savedAt": 0, "config": {"inicio": "2027-01", "reserva": 0, "repetirAcerto": true, "tema": "claro", "horizonte": 24}, "contas": [{"id": "c1", "nome": "Conta principal", "saldo": null, "data": "", "ts": 0}], "categorias": ["Casa", "Filhos", "Educação", "Profissional", "Assinaturas", "Compras parceladas", "Empréstimos", "Veículo", "Cartões", "Outros"], "imposto": {"simples": 6, "prolabore": 28, "inss": 11, "mesAnterior": true}, "despesas": [], "entradas": [], "meses": {}, "acerto": {"dia": 10, "itens": [], "meses": {}}, "cartoes": [], "previsoes": [], "compras": [], "simulacoes": [], "log": [], "lixeira": []}</script>
@@ -913,11 +915,12 @@ const abrir=()=>new Promise(r=>{try{const q=indexedDB.open('ja-financeiro',1);q.
 const kg=k=>new Promise(r=>{if(!db){try{r(JSON.parse(localStorage.getItem('ja-'+k)))}catch(e){r(null)}return}const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result??null);q.onerror=()=>r(null)});
 const kp=(k,v)=>new Promise(r=>{if(!db){try{localStorage.setItem('ja-'+k,JSON.stringify(v));armaz='local';r(1)}catch(e){armaz='nenhum';r(0)}return}const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>r(1);t.onerror=t.onabort=()=>{armaz='nenhum';r(0)}});
 
-let S,desfazer=[],ui={tela:'inicio',m:null,ab:{}};
+let S,SR=null,SIM=null,desfazer=[],ui={tela:'inicio',m:null,ab:{}};
 let tsv,gravando=Promise.resolve();
-function salvar(){S.savedAt=Date.now();gravando=gravando.then(()=>kp('estado',S)).then(()=>kp('desfazer',desfazer.slice(-15)));clearTimeout(tsv);tsv=setTimeout(()=>gravaPasta(false),4000);if(typeof agendaSync==='function')agendaSync();return gravando}
+function salvar(){if(SR)return gravando;S.savedAt=Date.now();gravando=gravando.then(()=>kp('estado',S)).then(()=>kp('desfazer',desfazer.slice(-15)));clearTimeout(tsv);tsv=setTimeout(()=>gravaPasta(false),4000);if(typeof agendaSync==='function')agendaSync();return gravando}
 /* toda alteração passa por aqui: guarda ponto de desfazer, registra no histórico e salva */
 function mut(desc,fn,quieto){
+  if(SR){aviso('Você está vendo uma simulação. Saia dela para alterar os seus dados.','Sair da simulação',()=>{saiSim();render()});return}
   const antes=JSON.stringify(S);let r;try{r=fn()}catch(e){S=JSON.parse(antes);aviso('Não consegui aplicar: '+e.message);console.error(e);return}
   if(r===false)return;
   desfazer.push({desc,s:antes});if(desfazer.length>30)desfazer.shift();
@@ -970,6 +973,10 @@ function grafico(lab,ser,h=240,L=860){
 }
 document.addEventListener('pointermove',e=>{const g=e.target.closest&&e.target.closest('.gf');$$('.gf .tp').forEach(t=>{if(!g||t.parentNode!==g)t.style.display='none'});if(!g)return;const D=GD[g.dataset.g];if(!D)return;const r=g.getBoundingClientRect(),i=Math.floor(((e.clientX-r.left)/r.width*D.W-D.P.l)/D.cw),t=$('.tp',g);if(i<0||i>=D.lab.length){t.style.display='none';return}
   t.innerHTML=`<b>${D.lab[i]}</b>${D.ser.map(s=>`<br>${esc(s.n)}: ${rs(s.d[i])}`).join('')}`;t.style.display='block';const px=(D.P.l+D.cw*(i+.5))/D.W*r.width;t.style.left=Math.max(0,Math.min(r.width-t.offsetWidth,px-t.offsetWidth/2))+'px';t.style.top='0px'});
+
+/* modo simulação: o aplicativo inteiro mostra os dados com a simulação aplicada; nada é salvo */
+function entraSim(id){if(SR)saiSim();const x=S.simulacoes.find(z=>z.id===id);if(!x)return;SR=S;SIM=x.nome;S=simular(SR,[x]);const m=x.ef.map(q=>q.de).filter(Boolean).sort()[0];if(m&&m>=S.config.inicio)ui.m=m;ui.tela='despesas';render();aviso('Simulação aplicada em todo o aplicativo. Nada é salvo.')}
+function saiSim(){if(!SR)return;S=SR;SR=null;SIM=null}
 
 /* ===== TELAS ===== */
 const MENU=[['inicio','Início','ini'],['painel','Painel mensal','pai'],['despesas','Despesas','des'],['entradas','Entradas','ent'],['acerto','§O§ / Pensão','ace'],['cartoes','Cartões','car'],['projecao','Projeção','pro'],['simulador','Simulador','sim'],['diagnostico','Diagnóstico','dia'],['dados','Dados e backup','dad']];
@@ -1120,12 +1127,13 @@ T.projecao=()=>{
   <div class="sec"><h2>Quando sua disponibilidade muda</h2><div class="tb"><table><thead><tr><th>A partir de</th><th>O que acontece</th><th class="n">Efeito por mês</th></tr></thead><tbody>${ev.map(e=>`<tr><td>${mc(e.m)}</td><td>${esc(e.nome)} ${e.txt} ${mc(e.u)}</td><td class="n ${e.v<0?'neg':'pos'}">${e.v>0?'+':''}${num(e.v)}</td></tr>`).join('')||'<tr><td colspan="3" class="vz">Nada começa ou termina neste período.</td></tr>'}</tbody></table></div><p class="mut pq" style="margin-top:8px">Nos parcelamentos abertos, o destaque verde marca a última parcela. Os anuais (IPVA, seguro, CREA) voltam todo ano.</p></div>`;
 };
 
+function descEf(x){const al=(S.despesas.find(q=>q.id===x.alvo)||S.entradas.find(q=>q.id===x.alvo)||{nome:'item excluído'}).nome;return{novaD:`Nova despesa de ${rs(x.v)} ${x.n>1?'em '+x.n+'x':x.n==1?'uma vez':'por mês'} a partir de ${mc(x.de)}`,novaR:`Nova receita de ${rs(x.v)} ${x.n>1?'por '+x.n+' meses':x.n==1?'uma vez':'por mês'} a partir de ${mc(x.de)}${x.trib?', com imposto da PJ':''}`,fim:`${al} termina antes de ${mc(x.de)}`,muda:`${al} passa a ${rs(x.v)} em ${mc(x.de)}`,cartao:`${x.sub?(S.despesas.find(q=>q.id===x.sub)||{nome:'Despesa'}).nome+' no':'Compra no'} cartão ${(S.cartoes.find(c=>c.id===x.cartao)||{nome:''}).nome}: ${rs(x.v)} em ${x.n}x de ${rs(x.v/x.n)}, compra em ${mc(x.de)}; ${x.modo==='soma'?'a parcela soma à fatura':'dentro do teto da fatura'}${x.lim?', limite total '+rs(x.lim):', limite calculado pelo app'}`,antecipa:`Antecipar ${x.q>=12?'o que falta de':x.q+' parcela(s) de'} ${al} em ${mc(x.de)}${x.desc?' com '+x.desc+'% de desconto':''}`}[x.k]}
 T.simulador=()=>{
   const at=S.simulacoes.filter(x=>x.ativa),n=S.config.horizonte,A=projecao(S,n),B=projecao(simular(S,at),n),H=A[0].m;
-  const desc=x=>{const al=(S.despesas.find(q=>q.id===x.alvo)||S.entradas.find(q=>q.id===x.alvo)||{nome:'item excluído'}).nome;return{novaD:`Nova despesa de ${rs(x.v)} ${x.n>1?'em '+x.n+'x':x.n==1?'uma vez':'por mês'} a partir de ${mc(x.de)}`,novaR:`Nova receita de ${rs(x.v)} ${x.n>1?'por '+x.n+' meses':x.n==1?'uma vez':'por mês'} a partir de ${mc(x.de)}${x.trib?', com imposto da PJ':''}`,fim:`${al} termina antes de ${mc(x.de)}`,muda:`${al} passa a ${rs(x.v)} em ${mc(x.de)}`,cartao:`${x.sub?(S.despesas.find(q=>q.id===x.sub)||{nome:'Despesa'}).nome+' no':'Compra no'} cartão ${(S.cartoes.find(c=>c.id===x.cartao)||{nome:''}).nome}: ${rs(x.v)} em ${x.n}x de ${rs(x.v/x.n)}, compra em ${mc(x.de)}; ${x.modo==='soma'?'a parcela soma à fatura':'dentro do teto da fatura'}${x.lim?', limite total '+rs(x.lim):', limite calculado pelo app'}`,antecipa:`Antecipar ${x.q>=12?'o que falta de':x.q+' parcela(s) de'} ${al} em ${mc(x.de)}${x.desc?' com '+x.desc+'% de desconto':''}`}[x.k]};
+  const desc=descEf;
   const fa=A[n-1].fim,fb=B[n-1].fim;
   return topo('Simulador','Teste decisões sem mexer nos dados oficiais.',`<select class="ent" data-c="hor" aria-label="Horizonte">${[6,12,18,24].map(x=>`<option value="${x}" ${x===n?'selected':''}>${x} meses</option>`).join('')}</select>`)+
-  `<div class="card"><div class="lin entre"><h2>Minhas simulações</h2></div>${S.simulacoes.map(x=>`<div class="lin entre" style="padding:11px 0;border-bottom:1px solid var(--ln)"><label class="sw"><input type="checkbox" data-c="sat|${x.id}" ${x.ativa?'checked':''}><span><b>${esc(x.nome)}</b><br><span class="mut pq">${x.ef.map(desc).map(esc).join('; ')}</span></span></label><span><button class="ic" data-a="smais" data-v="${x.id}">+ efeito</button>${x.ef.some(q=>['novaD','novaR','cartao'].includes(q.k))?`<button class="ic" data-a="sof" data-v="${x.id}">Tornar oficial</button>`:''}<button class="ic" data-a="sdel" data-v="${x.id}" aria-label="Excluir simulação">✕</button></span></div>`).join('')||'<p class="vz">Nenhuma simulação ainda. Comece por um dos modelos abaixo.</p>'}
+  `<div class="card"><div class="lin entre"><h2>Minhas simulações</h2></div>${S.simulacoes.map(x=>`<div class="lin entre" style="padding:11px 0;border-bottom:1px solid var(--ln)"><label class="sw"><input type="checkbox" data-c="sat|${x.id}" ${x.ativa?'checked':''}><span><b>${esc(x.nome)}</b><br><span class="mut pq">${x.ef.map(desc).map(esc).join('; ')}</span></span></label><span style="white-space:nowrap"><button class="ic" data-a="sver" data-v="${x.id}">Ver no app</button><button class="ic" data-a="sedit" data-v="${x.id}">Editar</button><button class="ic" data-a="smais" data-v="${x.id}">+ efeito</button>${x.ef.some(q=>['novaD','novaR','cartao'].includes(q.k))?`<button class="ic" data-a="sof" data-v="${x.id}">Tornar oficial</button>`:''}<button class="ic" data-a="sdel" data-v="${x.id}" aria-label="Excluir simulação">✕</button></span></div>`).join('')||'<p class="vz">Nenhuma simulação ainda. Comece por um dos modelos abaixo.</p>'}
   <p style="margin:14px 0 8px" class="mut pq">Criar a partir de um modelo</p><div class="lin">${[['comp','Compra parcelada'],['mens','Nova despesa mensal'],['carro','Trocar de carro'],['aum','Aumento'],['trab','Segundo trabalho'],['fimpj','Encerrar contrato ou receita'],['ant','Antecipar parcelas'],['cart','Compra no cartão']].map(([k,l])=>bt(l,'snova',`data-v="${k}"`,'s')).join('')}</div></div>
   <div class="g3 sec mini"><div class="card"><p class="mut pq">Situação atual em ${mc(A[n-1].m)}</p><h2 class="${fa<0?'neg':''}">${rs(fa)}</h2></div><div class="card"><p class="mut pq">Com as simulações ligadas</p><h2 class="${fb<0?'neg':''}">${rs(fb)}</h2></div><div class="card"><p class="mut pq">Diferença acumulada</p><h2 class="${fb-fa<0?'neg':'pos'}">${rs(fb-fa)}</h2></div></div>
   <div class="card sec">${grafico(A.map(r=>mc(r.m)),[{n:'Situação atual',c:'var(--verde)',d:A.map(r=>r.fim)},{n:'Simulada',c:'#b98f3a',dash:1,d:B.map(r=>r.fim)}],280)}</div>
@@ -1133,7 +1141,7 @@ ${simCartoes(at)}
   <div class="tb sec"><table><thead><tr><th>Mês</th><th class="n">Sobra atual</th><th class="n">Sobra simulada</th><th class="n">Impacto no mês</th><th class="n">Saldo atual</th><th class="n">Saldo simulado</th></tr></thead><tbody>${A.map((r,i)=>{const b=B[i],d=b.sobra-r.sobra,c=v=>v<-EPS?'neg':'';return`<tr><td>${mc(r.m)}</td><td class="n ${c(r.sobra)}">${num(r.sobra)}</td><td class="n ${c(b.sobra)}">${num(b.sobra)}</td><td class="n ${d<-EPS?'neg':d>EPS?'pos':'mut'}">${Math.abs(d)<EPS?'—':num(d)}</td><td class="n ${c(r.fim)}">${num(r.fim)}</td><td class="n ${c(b.fim)}">${num(b.fim)}</td></tr>`}).join('')}</tbody></table></div>`;
 };
 
-const VERSAO='19/12 13h20';
+const VERSAO='19/12 13h45';
 const limMax=c=>c.limMax!=null?+c.limMax:c.id==='inter'?8000:null;
 /* efeito das simulações de compra no cartão: fatura, limite livre e alimentação mês a mês */
 function simCartoes(at){
@@ -1210,7 +1218,7 @@ function render(){
   document.documentElement.dataset.tema=S.config.tema;$('#app').className=S.config.ret?'ret':'';
   $('nav').innerHTML=nmx`<div class="marca"><b>J.A</b><span>Gestão Financeira<small>§UF§</small></span></div>${MENU.map(([i,n,ic])=>`<button data-a="ir" data-v="${i}" class="${ui.tela===i?'on':''}" ${ui.tela===i?'aria-current="page"':''} title="${n}">${IC[ic]}<span>${n}</span></button>`).join('')}<div class="sp"></div><button data-a="tema" title="Alternar tema">${IC.lua}<span>${S.config.tema==='escuro'?'Modo claro':'Modo escuro'}</span></button><p id="sy" class="sy" hidden></p><p class="sy" style="opacity:.6">Versão ${VERSAO}</p><button data-a="ret" title="Recolher menu">${IC.men}<span>Recolher menu</span></button>`;
   const dt0=$$('main details').map(d=>d.open);
-  $('main').innerHTML=nmx(T[ui.tela]());rodape();document.title='J.A | Gestão Financeira';
+  $('main').innerHTML=nmx((SR?`<div class="av simb"><span>Você está vendo a simulação <b>${esc(SIM)}</b>. Os valores mostram como ficaria; nada é salvo. ${bt('Sair da simulação','ssai','','s')}</span></div>`:'')+T[ui.tela]());rodape();document.title='J.A | Gestão Financeira';
   if(ui.ult===ui.tela){$$('main details').forEach((d,i)=>{if(dt0[i])d.open=true});scrollTo(0,y)}else scrollTo(0,0);ui.ult=ui.tela;
   if(k){const e=$(`main [data-k="${CSS.escape(k)}"]`);if(e){e.focus();if(e.select&&e.type!=='search')e.select()}}
 }
@@ -1370,6 +1378,22 @@ async function recAcerto(m,i){
   if(!o)return;if(!(o.v>0))return aviso('O valor precisa ser maior que zero.');
   mut(`Recebido do §O§ (${mc(m)}): ${rs(o.v)}`,()=>{const L=destino('e',m,'acerto'),n={v:o.v,data:o.data,ts:Date.now(),conta:o.conta,obs:o.obs||''};if(r)L[i]=n;else L.push(n)});
 }
+function editaSim(id){const x=S.simulacoes.find(z=>z.id===id);if(!x)return fgav();
+  gaveta('Editar simulação',`<p style="margin-bottom:10px"><b>${esc(x.nome)}</b> ${bt('Renomear','sren',`data-v="${x.id}"`,'s')}</p>${x.ef.map((q,i)=>`<div class="lin entre" style="padding:9px 0;border-bottom:1px solid var(--ln);gap:8px"><span class="pq">${esc(descEf(q))}</span><span style="white-space:nowrap">${bt('Editar','sefe',`data-v="${x.id}|${i}"`,'s')}<button class="ic" data-a="sefdel" data-v="${x.id}|${i}" aria-label="Remover efeito">✕</button></span></div>`).join('')||'<p class="vz">Sem efeitos.</p>'}<p class="lin" style="margin-top:12px;gap:8px">${bt('+ efeito','smais',`data-v="${x.id}"`,'s')}${bt('Ver no app','sver',`data-v="${x.id}"`,'s')}</p>`)}
+async function editaEf(sid,i){
+  const s=S.simulacoes.find(z=>z.id===sid),x=s&&s.ef[i];if(!x)return;
+  const aD=S.despesas.filter(d=>!d.fatura&&!d.calc).map(d=>[d.id,d.nome]),aE=S.entradas.map(d=>[d.id,'Receita: '+d.nome]),pa=S.despesas.filter(d=>['Parcelada','Anual'].includes(d.tipo)&&!d.cartao).map(d=>[d.id,d.nome]);
+  const de={k:'de',l:'A partir de',t:'month',v:x.de,ob:1},nm={k:'nome',l:'Nome (opcional)',v:x.nome,w:1};let c;
+  if(x.k==='novaD')c=[nm,{k:'v',l:'Valor por mês ou por parcela',t:'money',v:x.v,ob:1},{k:'n',l:'Quantos meses ou parcelas (vazio = sem fim)',t:'number',v:x.n},de];
+  if(x.k==='novaR')c=[nm,{k:'v',l:'Valor por mês',t:'money',v:x.v,ob:1},{k:'n',l:'Por quantos meses? (vazio = sem fim)',t:'number',v:x.n},de,{k:'trib',l:'Receita da PJ (paga imposto)',t:'check',v:x.trib,w:1}];
+  if(x.k==='muda')c=[{k:'alvo',l:'O que muda',t:'select',op:[...aE,...aD],v:x.alvo,w:1},{k:'v',l:'Novo valor mensal',t:'money',v:x.v,ob:1},de];
+  if(x.k==='fim')c=[{k:'alvo',l:'O que termina',t:'select',op:[...aE,...aD],v:x.alvo,w:1},{...de,l:'Primeiro mês sem'}];
+  if(x.k==='antecipa')c=[{k:'alvo',l:'Qual parcelamento',t:'select',op:pa,v:x.alvo,w:1},{k:'q',l:'Quantas parcelas (as últimas)',t:'number',v:x.q,ob:1},{k:'desc',l:'Desconto (%)',t:'number',v:x.desc},{...de,l:'Pagar em'}];
+  if(x.k==='cartao'){const sub=S.despesas.filter(d=>!d.cartao&&!d.fatura&&!d.calc&&['Parcelada','Anual','Única'].includes(d.tipo)).map(d=>[d.id,d.nome]);
+    c=[{k:'cartao',l:'Cartão',t:'select',op:S.cartoes.map(q=>[q.id,q.nome]),v:x.cartao,w:1},{k:'sub',l:'Paga no cartão uma despesa que já existe?',t:'select',op:[['','Não, é uma compra nova'],...sub],v:x.sub||'',w:1},{k:'v',l:'Valor total',t:'money',v:x.v,ob:1},{k:'n',l:'Parcelas no cartão',t:'number',v:x.n,ob:1},{...de,l:'Mês da compra'},
+      {k:'modo',l:'Como a parcela entra na fatura',t:'select',w:1,v:x.modo,op:[['soma','Soma à fatura: pago a parcela além do teto'],['teto','Dentro do teto: sai da alimentação e do livre']]},{k:'lim',l:'Limite total que quero testar (vazio = o app calcula o necessário)',t:'money',v:x.lim,w:1}]}
+  const o=await form('Editar efeito',c);if(!o)return;
+  mut('Simulação alterada: '+s.nome,()=>{const y=s.ef[i];for(const k in o)y[k]=o[k]===''?null:o[k];if(y.k==='novaD'||y.k==='novaR'){if(!y.nome)delete y.nome}if(y.k==='cartao'){y.n=Math.max(1,+y.n||1);if(!(y.lim>0))y.lim=null;if(!y.sub)y.sub=null}});editaSim(sid)}
 async function novaSim(k,sid){
   const m=add(mesReal(S),1),aD=S.despesas.filter(d=>!d.fatura&&!d.calc).map(d=>[d.id,d.nome]),aE=S.entradas.map(d=>[d.id,'Receita: '+d.nome]),pa=S.despesas.filter(d=>['Parcelada','Anual'].includes(d.tipo)&&!d.cartao).map(d=>[d.id,d.nome]);
   if(!k){const z=await form('Adicionar efeito',[{k:'k',l:'O que muda',t:'select',w:1,op:[['mens','Nova despesa'],['aum','Alterar uma receita ou despesa'],['trab','Nova receita'],['fimpj','Encerrar uma receita ou despesa'],['ant','Antecipar parcelas'],['cart','Compra no cartão']]}],'Continuar');if(!z)return;k=z.k}
@@ -1391,7 +1415,7 @@ async function novaSim(k,sid){
 }
 
 const A={
-  fgav,menu:()=>$('nav').classList.toggle('ab'),ir:v=>{if(ui.m<S.config.inicio)ui.m=S.config.inicio;ui.tela=v;fgav();$('nav').classList.remove('ab');render()},mes:v=>{ui.m=v;render()},ver,ctab:v=>{ui.cart=v;render()},ctabir:v=>{ui.cart=v;A.ir('cartoes')},
+  fgav,menu:()=>$('nav').classList.toggle('ab'),ir:v=>{if(SR&&['simulador','dados'].includes(v))saiSim();if(ui.m<S.config.inicio)ui.m=S.config.inicio;ui.tela=v;fgav();$('nav').classList.remove('ab');render()},mes:v=>{ui.m=v;render()},ver,ctab:v=>{ui.cart=v;render()},ctabir:v=>{ui.cart=v;A.ir('cartoes')},
   tema:()=>{S.config.tema=S.config.tema==='escuro'?'claro':'escuro';salvar();render()},ret:()=>{S.config.ret=!S.config.ret;salvar();render()},
   abre:v=>{ui.ab[v]=!ui.ab[v];render()},desfaz:voltar,
   quita:v=>{const[q,m,id]=v.split('|');id==='acerto'?recAcerto(m):quitar(q,m,id)},
@@ -1449,6 +1473,10 @@ const A={
     mut('Cartão configurado: '+o.nome,()=>{Object.assign(c,o,{temp:o.temp||0});const d=S.despesas.find(x=>x.fatura===c.id);if(d){d.dia=o.vence;if(Math.abs(vig(d.vals,ui.m)-o.teto)>=EPS)d.vals=setVig(d.vals,ui.m,o.teto)}})},
   async cnovo(){const o=await form('Novo cartão',[{k:'nome',l:'Nome',ob:1},{k:'limite',l:'Limite total',t:'money'},{k:'disp',l:'Limite disponível agora',t:'money',ob:1},{k:'teto',l:'Teto planejado por fatura',t:'money',ob:1},{k:'fecha',l:'Dia de fechamento (0 = último dia)',t:'number',v:0},{k:'vence',l:'Dia de vencimento',t:'number',v:10,ob:1}]);if(o)mut('Cartão criado: '+o.nome,()=>{const id=uid();S.cartoes.push({id,nome:o.nome,limite:o.limite,temp:0,disp:o.disp,dispData:isoHoje(),dispTs:Date.now(),fecha:o.fecha||0,vence:o.vence,teto:o.teto,modoFat:'teto'});S.despesas.push({id:uid(),cat:'Cartões',nome:'Fatura '+o.nome,tipo:'Mensal',vals:[{de:ui.m,v:o.teto}],ini:add(mesReal(S),1),dia:o.vence,ativo:true,forma:'Conta',fatura:id,obs:''})})},
   snova:v=>novaSim(v),smais:v=>novaSim(null,v),sdel:v=>{const x=S.simulacoes.find(z=>z.id===v);mut('Simulação excluída: '+x.nome,()=>{lixo('simulação',x.nome,'simulacoes',x);S.simulacoes=S.simulacoes.filter(z=>z!==x)})},
+  sver:v=>{fgav();entraSim(v)},ssai:()=>{const v=ui.tela;saiSim();ui.tela='simulador';render()},
+  sedit:v=>editaSim(v),sefe:v=>{const[s,i]=v.split('|');editaEf(s,+i)},
+  sefdel:v=>{const[s,i]=v.split('|'),x=S.simulacoes.find(z=>z.id===s);mut('Efeito removido de '+x.nome,()=>{x.ef.splice(+i,1)});editaSim(s)},
+  async sren(v){const x=S.simulacoes.find(z=>z.id===v),o=await form('Renomear simulação',[{k:'nome',l:'Nome',v:x.nome,ob:1,w:1}]);if(o)mut('Simulação renomeada: '+o.nome,()=>{x.nome=o.nome});editaSim(v)},
   async sof(v){const x=S.simulacoes.find(z=>z.id===v);if(!await confirma('Tornar oficial','Os lançamentos desta simulação passam a fazer parte das suas despesas e receitas.','Tornar oficial'))return;mut('Simulação virou dado oficial: '+x.nome,()=>{S=Object.assign(S,simular(S,[x]));for(const L of[S.despesas,S.entradas])for(const d of L)if(String(d.id).startsWith('sim')){d.id=uid();d.nome=d.nome.replace('[Simulação] ','');if(d.cat==='Simulação')d.cat='Outros'}S.simulacoes=S.simulacoes.filter(z=>z.id!==v)})},
   async backup(){const ok=await gravarArq(JSONB(),`JA_copia_de_seguranca_${isoHoje()}.json`,{description:'Cópia de segurança',accept:{'application/json':['.json']}});if(ok){S.config.ultimoBackup=Date.now();salvar();render();aviso('Cópia de segurança salva.')}},
   restaura(){arquivo('',async f=>{let d;try{d=JSON.parse((await f.text()).replace(/^\uFEFF/,''));d=d.dados||d;if(!d.despesas||!d.acerto)throw 0}catch(e){return aviso('Este arquivo não é uma cópia de segurança do aplicativo.')}
@@ -1604,7 +1632,7 @@ addEventListener('unhandledrejection',e=>{console.error(e.reason);aviso('Algo n�
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
   ui.m=mesReal(S);if(!S.cartoes.length)ui.cart=null;const h=db&&await kg('pasta');if(h&&h.queryPermission){ui.pasta=h.name;ui.pastaOk=await h.queryPermission({mode:'readwrite'})==='granted'}
   render();rodape();
-  document.addEventListener('visibilitychange',async()=>{if(document.hidden||$('#dlg').open||(typeof syncOk==='function'&&syncOk()&&lsg('ja-conta')))return;const n=await kg('estado');if(n&&n.savedAt>S.savedAt){S=n;desfazer=await kg('desfazer')||[];render();aviso('Dados atualizados por outra janela.')}});
+  document.addEventListener('visibilitychange',async()=>{if(document.hidden||SR||$('#dlg').open||(typeof syncOk==='function'&&syncOk()&&lsg('ja-conta')))return;const n=await kg('estado');if(n&&n.savedAt>S.savedAt){S=n;desfazer=await kg('desfazer')||[];render();aviso('Dados atualizados por outra janela.')}});
 })();
 
 /* ===== SINCRONIZAÇÃO COM O GOOGLE DRIVE =====
@@ -1644,7 +1672,7 @@ async function envia(dados,nome){
 const vazio=s=>!s.despesas.length&&!s.entradas.length&&!Object.keys(s.acerto.meses).length;
 const marca=(e,falar)=>{SY.estado=e;if(e==='ok'){SY.quando=Date.now();lss('ja-base',String(SY.base))}rodape();if(falar)aviso(falar)};
 /* compara o Drive com o que está neste aparelho e acerta os dois */
-async function sincroniza(falar){
+async function sincroniza(falar){if(SR)return;
   if(!syncOk()||sem()||SY.fila)return;SY.fila=true;marca('indo');
   try{
     const f=await meta(),R=f?+((f.appProperties||{}).savedAt||0):null,L=S.savedAt||0,mudouAqui=L>SY.base;

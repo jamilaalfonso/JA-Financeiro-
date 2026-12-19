@@ -55,3 +55,5 @@ td input.qa{width:100px;min-width:80px;text-align:right;border-color:var(--ln)}
 .marca b{white-space:nowrap;min-width:40px}
 .sy{font-size:12.5px;margin:6px 12px;opacity:.85}.sy.erro,.sy.toque,.sy.vazio{color:#f0cf87}
 details.dt{margin-top:14px;padding:14px 18px}details.dt>summary{list-style:none}details.dt>summary::-webkit-details-marker{display:none}details.dt>summary h3:before{content:'▸ ';color:var(--ouro)}details.dt[open]>summary h3:before{content:'▾ '}
+
+.av.simb{background:#2c5a44;color:#fff;position:sticky;top:0;z-index:5}.av.simb b{color:#f1d58a}
