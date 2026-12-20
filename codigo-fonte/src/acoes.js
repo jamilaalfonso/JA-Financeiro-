@@ -424,7 +424,8 @@ addEventListener('unhandledrejection',e=>{console.error(e.reason);aviso('Algo n�
 /* arquivo de lançamentos de um mês (ex.: dezembro): junta ao que já existe, sem trocar os dados */
 async function aplicaMes(F){
   const m=F.m;if(!/^\d{4}-\d{2}$/.test(m||''))return aviso('Arquivo de mês inválido.');
-  const ok=await confirma('Lançar '+mc(m),`Este arquivo lança ${F.d.length} despesas e ${F.e.length} entradas de ${mc(m)}, como pagas e recebidas. O que você já tem não é apagado. Dá para desfazer logo depois.`,'Lançar');if(!ok)return;
+  F.d=F.d||[];F.e=F.e||[];
+  const ok=await confirma(F.titulo||('Lançar '+mc(m)),F.texto||`Este arquivo lança ${F.d.length} despesas e ${F.e.length} entradas de ${mc(m)}, como pagas e recebidas. O que você já tem não é apagado. Dá para desfazer logo depois.`,F.botao||'Lançar');if(!ok)return;
   const rel={novas:[],cartao:[]};
   mut('Lançamentos de '+mc(m),()=>{
     if(m<S.config.inicio)S.config.inicio=m;
@@ -443,7 +444,14 @@ async function aplicaMes(F){
       if(r.rec)c.recs=[{v,data:dt_(r.dia??x.dia),ts:0}];
     }
     if(F.acertoNa){(S.acerto.meses[m]??={}).na=true}
+    /* despesas repetidas no mês (mesma palavra e mesmo valor): fica uma, as outras vão para a lixeira */
+    for(const q of F.dedupe||[]){const L=S.despesas.filter(d=>!d.cartao&&occ(d,m)&&norm(d.nome).includes(norm(q.palavra))&&Math.abs(vig(d.vals,m)-q.v)<0.01);
+      const fica=L.find(d=>(S.meses[m]?.d?.[d.id]?.pags||[]).length)||L[0];for(const d of L)if(d!==fica){lixo('despesa',d.nome,'despesas',d);S.despesas=S.despesas.filter(z=>z!==d);(rel.dup??=[]).push(d.nome)}}
+    /* tudo do mês que ainda aparece pendente foi pago */
+    if(F.quitarMes)for(const x of linhasD(S,m))if(x.pend>EPS){const c=cel(m,'d',x.id);(c.pags??=[]).push({v:x.pend,data:m+'-'+p2(Math.min(28,x.dia||28)),ts:0});(rel.quit??=[]).push(x.nome)}
+    /* saldo do banco informado agora: vale a partir deste momento */
+    if(F.saldo){const c=S.contas.find(z=>norm(z.nome).includes(norm(F.saldo.conta)))||S.contas[0];if(c){c.saldo=+F.saldo.v;c.data=isoHoje();c.ts=Date.now();rel.saldo=c.nome+' '+rs(+F.saldo.v)}}
   });
   ui.m=m;render();
-  aviso(`${mc(m)} lançado.`+(rel.novas.length?` Novas despesas: ${rel.novas.join(', ')}.`:'')+(rel.cartao.length?` Já estão no cartão, ficaram de fora: ${rel.cartao.join(', ')}.`:''));
+  aviso(`${mc(m)} ajustado.`+(rel.dup?` Repetidas na lixeira: ${rel.dup.join(', ')}.`:'')+(rel.quit?` Marcadas como pagas: ${rel.quit.join(', ')}.`:'')+(rel.saldo?` Saldo: ${rel.saldo}.`:'')+(rel.novas.length?` Novas despesas: ${rel.novas.join(', ')}.`:'')+(rel.cartao.length?` Já estão no cartão, ficaram de fora: ${rel.cartao.join(', ')}.`:''));
 }
