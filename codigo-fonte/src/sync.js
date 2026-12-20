@@ -46,7 +46,7 @@ async function sincroniza(falar){if(SR)return;
         const perde=L>R?nuvem:S;await envia(perde,`J.A conflito ${new Date((perde.savedAt||Date.now())).toLocaleString('pt-BR').replace(/[/:]/g,'-')}.json`);
         if(L>R){await envia(S);SY.base=L;return marca('ok','Havia alterações em outro aparelho. Ficou a versão deste; a outra foi guardada no Drive como conflito.')}
       }
-      S=nuvem;migrar(S);SY.base=R;S.savedAt=R;desfazer=[];await kp('estado',S);render();return marca('ok',falar||mudouAqui?'Dados atualizados com o Google Drive.':'');
+      S=nuvem;migrar(S);SY.base=R;S.savedAt=R;desfazer=[];await kp('estado',S);render();setTimeout(()=>{if(typeof lerBaba==='function'&&lerBaba())render()},1500);return marca('ok',falar||mudouAqui?'Dados atualizados com o Google Drive.':'');
     }
     if(L>(R||0)){await envia(S);SY.base=L}
     marca('ok',falar&&'Tudo sincronizado.');

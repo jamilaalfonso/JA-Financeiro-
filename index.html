@@ -1303,7 +1303,7 @@ ${simCartoes(at)}
   <div class="tb sec"><table><thead><tr><th>Mês</th><th class="n">Sobra atual</th><th class="n">Sobra simulada</th><th class="n">Impacto no mês</th><th class="n">Saldo atual</th><th class="n">Saldo simulado</th></tr></thead><tbody>${A.map((r,i)=>{const b=B[i],d=b.sobra-r.sobra,c=v=>v<-EPS?'neg':'';return`<tr><td>${mc(r.m)}</td><td class="n ${c(r.sobra)}">${num(r.sobra)}</td><td class="n ${c(b.sobra)}">${num(b.sobra)}</td><td class="n ${d<-EPS?'neg':d>EPS?'pos':'mut'}">${Math.abs(d)<EPS?'—':num(d)}</td><td class="n ${c(r.fim)}">${num(r.fim)}</td><td class="n ${c(b.fim)}">${num(b.fim)}</td></tr>`}).join('')}</tbody></table></div>`;
 };
 
-const VERSAO='20/12 20h21'
+const VERSAO='20/12 20h31'
 const dataMenos=(d,n)=>{const x=new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10)-n));return x.toISOString().slice(0,10)};
 const pagoPor=x=>{const d=S.despesas.find(z=>z.id===x.id);if(!d)return'';if(d.fatura)return'fatura paga pela '+(S.contas.find(c=>c.id===contaDesp(d))||{nome:'conta'}).nome;const c=S.contas.find(z=>z.id===contaDesp(d));return (d.forma&&d.forma!=='Conta'?d.forma+' · ':'')+(c?c.nome:'conta')};;
 const limMax=c=>c.limMax!=null?+c.limMax:c.id==='inter'?8000:null;
@@ -1826,7 +1826,7 @@ addEventListener('unhandledrejection',e=>{console.error(e.reason);aviso('Algo n�
   {const vv=lsg('ja-ver');if(vv!==VERSAO){lss('ja-ver',VERSAO);if(vv)setTimeout(()=>aviso('Aplicativo atualizado: versão '+VERSAO),800)}}const novo=S===seed;delete S.foto;const antes=JSON.stringify(S);if(migrar(S)&&!novo)desfazer.push({desc:'Atualização do aplicativo',s:antes.replace(/"v":\d+/,'"v":18')});await kp('estado',S);
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
   ui.m=mesReal(S);if(!S.cartoes.length)ui.cart=null;const h=db&&await kg('pasta');if(h&&h.queryPermission){ui.pasta=h.name;ui.pastaOk=await h.queryPermission({mode:'readwrite'})==='granted'}
-  lerBaba(true);render();rodape();
+  lerBaba(true);render();rodape();setInterval(()=>{if(!document.hidden&&!$('#dlg').open&&lerBaba())render()},5000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&lerBaba())render()});
   document.addEventListener('visibilitychange',async()=>{if(document.hidden||SR||$('#dlg').open||(typeof syncOk==='function'&&syncOk()&&lsg('ja-conta')))return;const n=await kg('estado');if(n&&n.savedAt>S.savedAt){S=n;desfazer=await kg('desfazer')||[];render();aviso('Dados atualizados por outra janela.')}});
 })();
@@ -1917,7 +1917,7 @@ async function sincroniza(falar){if(SR)return;
         const perde=L>R?nuvem:S;await envia(perde,`J.A conflito ${new Date((perde.savedAt||Date.now())).toLocaleString('pt-BR').replace(/[/:]/g,'-')}.json`);
         if(L>R){await envia(S);SY.base=L;return marca('ok','Havia alterações em outro aparelho. Ficou a versão deste; a outra foi guardada no Drive como conflito.')}
       }
-      S=nuvem;migrar(S);SY.base=R;S.savedAt=R;desfazer=[];await kp('estado',S);render();return marca('ok',falar||mudouAqui?'Dados atualizados com o Google Drive.':'');
+      S=nuvem;migrar(S);SY.base=R;S.savedAt=R;desfazer=[];await kp('estado',S);render();setTimeout(()=>{if(typeof lerBaba==='function'&&lerBaba())render()},1500);return marca('ok',falar||mudouAqui?'Dados atualizados com o Google Drive.':'');
     }
     if(L>(R||0)){await envia(S);SY.base=L}
     marca('ok',falar&&'Tudo sincronizado.');
