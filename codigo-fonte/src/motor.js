@@ -273,16 +273,19 @@ function faturasAndamento(s,H,cs,base){
   return{fat,fatTot:tot,livreFat:base-tot,entAntes:ent,dspAntes:dsp,entAntesV:soma(ent,x=>x.pend)-soma(dsp,x=>x.pend)};
 }
 /* dinheiro em conta que sobra no mês em andamento: saldo − contas que faltam − previstos do cartão que faltam (gasolina...) − reserva. É o que dá para a alimentação. */
+/* reserva: guardada da sobra de cada mês a partir de jan/27; em mês apertado guarda só o que sobrar (ou nada) */
+const reservaDe=s=>s.config.reservaDe||'2027-01';
+function reservaMes(s,m,sobra){return m>=reservaDe(s)?Math.min(+s.config.reserva||0,Math.max(0,sobra)):0}
 let _cx=false;
 function caixaLivre(s){
   if(_cx)return null;_cx=true;try{
   const H=mesReal(s),t=totais(s,H),at=atrasados(s,H),prev=soma(s.cartoes,c=>cartao(s,c,H,{semCaixa:true}).restaFixa);
-  return saldo(s).total-t.aPagar-at.vd-(+s.config.reserva||0)-prev;
+  return saldo(s).total-t.aPagar-at.vd-reservaMes(s,H,t.sobraAtual)-prev;
   }finally{_cx=false}
 }
 /* indicadores principais */
 function quatro(s){
-  const H=mesReal(s),t=totais(s,H),sd=saldo(s),at=atrasados(s,H),cs=s.cartoes.map(c=>cartao(s,c,mesCart(s))),res=+s.config.reserva||0;
+  const H=mesReal(s),t=totais(s,H),sd=saldo(s),at=atrasados(s,H),cs=s.cartoes.map(c=>cartao(s,c,mesCart(s))),res=reservaMes(s,H,t.sobraAtual);
   const falta=t.aPagar+at.vd,receber=t.aReceber+at.ve;
   return{H,t,sd,at,cs,res,hoje:sd.total,falta,receber,limPrev:soma(cs,c=>c.restaFixa),limFalta:soma(cs,c=>c.falta),limDisp:soma(cs,c=>c.base),comida:cs.find(c=>c.comida),
     prevCart:soma(cs,c=>c.restaFixa),livreHoje:sd.total-falta-res-soma(cs,c=>c.restaFixa),livreProj:sd.total+receber-falta-res-soma(cs,c=>c.restaFixa),...faturasAndamento(s,H,cs,sd.total-falta-res)};
