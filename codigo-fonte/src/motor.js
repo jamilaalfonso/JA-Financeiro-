@@ -106,6 +106,11 @@ const ciclo=(c,data)=>{const F=+c.fecha||0,m=data.slice(0,7);return F===0||+data
 const diasMes=m=>new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();
 const fechaEm=(c,m)=>m+'-'+p2(+c.fecha||diasMes(m));
 const venceEm=(c,m)=>add(m,off(c))+'-'+p2(c.vence);
+/* dia em que a fatura é paga de verdade (pode ser antes do vencimento) */
+const pagaEm=(c,m)=>add(m,off(c)||1)+'-'+p2(Math.min(+c.paga||+c.vence||1,28));
+const diasEntre=(a,b)=>Math.round((Date.UTC(+b.slice(0,4),+b.slice(5,7)-1,+b.slice(8,10))-Date.UTC(+a.slice(0,4),+a.slice(5,7)-1,+a.slice(8,10)))/864e5);
+/* gasto por dia das previsões que se repetem a cada 7 dias (gasolina, deslocamento, alimentação) */
+const porDia=p=>p.sobra?(+p.max>0?+p.max/7:0):p.modo==='semana'?(+p.a||0)*(+p.b||1)/7:p.modo==='viagem'&&!(+p.c)?(+p.a||0)*(+p.b||1)*(+p.d||1)/7:0;
 /* semanas do mês = quantidade de sextas-feiras (jan/2027 tem 5) */
 function semanasMes(m){let n=0;const y=+m.slice(0,4),k=+m.slice(5,7)-1;for(let d=1;d<=diasMes(m);d++)if(new Date(y,k,d).getDay()===5)n++;return n}
 const semanasRest=m=>{const h=isoHoje();return h.slice(0,7)===m?Math.max(1,Math.ceil((diasMes(m)-+h.slice(8,10)+1)/7)):semanasMes(m)};
@@ -153,20 +158,23 @@ function cartao(s,c,m,ajuste=0,opt={}){
     const aberta=ab+'-'+p2(c.vence)>=isoHoje()&&!pago?Math.max(0,fp?(r&&r.atual)??vig(fp.vals,ab):0):0;
     est=Math.max(lanc,lim-d.atual-rem-aberta);
   }
-  const espTeto=teto-est,espLim=cur?d.atual:m>H&&lim!=null?lim-lanc-rem:Infinity;
+  /* mês em andamento: conta por dias corridos até o fechamento, e o limite precisa durar até o dia em que a fatura é paga */
+  const hj=isoHoje(),dR=cur?Math.max(1,diasEntre(hj,fechaEm(c,m))+1):null,pgD=pagaEm(c,m),dN=cur?Math.max(0,diasEntre(fechaEm(c,m),pgD)):0;
+  const prox=cur&&dN>0?previsoesDo(s,c,add(m,1)).map(p=>({nome:p.nome,v:porDia(p)*dN})).filter(x=>x.v>EPS):[],resProx=soma(prox,x=>x.v);
+  const espTeto=teto-est,espLim=cur?d.atual-resProx:m>H&&lim!=null?lim-lanc-rem:Infinity;
   const base=Math.min(espTeto,espLim)+ajuste;
   const usadoDe=p=>soma(s.compras.filter(g=>g.prev===p.id&&(p.mes||ciclo(c,g.data)===m)),g=>g.v/(g.n||1));
-  const fr=cur?Math.min(1,semanasRest(m)/semanasMes(m)):1; /* mês em andamento: o que já passou está no limite usado do banco */
-  const linhas=previsoesDo(s,c,m).map(p=>{const usado=usadoDe(p),prev=p.sobra?0:plano(p,m),prop=!p.sobra&&(p.modo==='semana'||(p.modo==='viagem'&&!(+p.c)))&&fr<1;return{...p,prev,usado,resta:p.sobra?0:Math.max(0,prop?Math.min(prev-usado,prev*fr):prev-usado),prop:prop?{f:fr,r:semanasRest(m),n:semanasMes(m)}:null,estouro:p.sobra?0:Math.max(0,usado-prev)}});
+  /* mês em andamento: o que já passou está no limite usado do banco; o que se repete a cada 7 dias conta só os dias que faltam */
+  const linhas=previsoesDo(s,c,m).map(p=>{const usado=usadoDe(p),prev=p.sobra?0:plano(p,m),pd=porDia(p),prop=cur&&!p.sobra&&pd>0;return{...p,prev,usado,resta:p.sobra?0:Math.max(0,prop?Math.min(prev-usado,pd*dR):prev-usado),prop:prop?{dias:dR,pd}:null,estouro:p.sobra?0:Math.max(0,usado-prev)}});
   const restaFixa=soma(linhas,l=>l.resta),folga=base-restaFixa,sb=linhas.filter(l=>l.sobra),sem=semanasRest(m);
   const cx=null; /* a alimentação depende só do cartão: teto da fatura e limite livre no banco */
-  for(const l of sb){l.semanas=cur?sem:nSem(l,m);l.resta=Math.max(0,folga)/sb.length;if(cx!=null&&cx<l.resta*sb.length){l.resta=Math.max(0,cx)/sb.length;l.caixa=true}if(+l.max>0)l.resta=Math.min(l.resta,+l.max*l.semanas);l.prev=l.usado+l.resta;l.porSemana=l.resta/l.semanas;l.noTeto=+l.max>0&&l.porSemana>=+l.max-EPS}
+  for(const l of sb){l.semanas=cur?dR/7:nSem(l,m);l.dias=cur?dR:null;l.resta=Math.max(0,folga)/sb.length;if(cx!=null&&cx<l.resta*sb.length){l.resta=Math.max(0,cx)/sb.length;l.caixa=true}if(+l.max>0)l.resta=Math.min(l.resta,+l.max*l.semanas);l.prev=l.usado+l.resta;l.porSemana=l.resta/l.semanas;l.noTeto=+l.max>0&&l.porSemana>=+l.max-EPS}
   const resta=soma(linhas,l=>l.resta),parc=L.filter(x=>x.parc),usado=soma(linhas,l=>l.usado);
   /* limite que o banco deve mostrar depois de pagar a fatura anterior para a fatura deste mês não passar do teto */
   const limIdeal=lim==null?null:Math.min(lim,teto+rem),reduzir=lim==null?0:cur?Math.max(0,d.atual-Math.max(0,espTeto)):Math.max(0,lim-limIdeal);
   return{c,m,d,cur,futuro:m>H,L,lanc,est,teto,lim,rem,limIdeal,reduzir,espTeto,espLim,base,preso:espLim<espTeto?'limite':'teto',linhas,parc,vParc:soma(parc,x=>x.v),prev:soma(linhas,l=>l.prev),usado,
     resta,restaFixa,livre:sb.some(l=>l.caixa)?0:Math.max(0,folga-soma(sb,l=>l.resta)),falta:Math.max(0,-folga),total:est+resta,outros:Math.max(0,est-soma(parc.filter(x=>!x.prev),x=>x.v)-usado),
-    impr:s.compras.filter(g=>g.cartao===c.id&&!g.prev&&ciclo(c,g.data)===m),utilizado:lim==null?null:lim-d.atual,comida:sb[0]||null};
+    impr:s.compras.filter(g=>g.cartao===c.id&&!g.prev&&ciclo(c,g.data)===m),utilizado:lim==null?null:lim-d.atual,comida:sb[0]||null,dR,dN,pgD,prox,resProx};
 }
 /* sequência de meses, com o limite livre antes de pagar a fatura anterior e no fim do mês */
 function planoCartao(s,c,n=12,de){
@@ -339,7 +347,13 @@ function antecipar(s,x,de,q,desc,id){
 }
 
 /* ---- ATUALIZAÇÃO DE DADOS: cartões automáticos a partir de janeiro/2027 ---- */
-function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s),l=migrar14(s),n=migrar15(s),o=migrar16(s);return a||b||c||d||e||f||g||h||i||j||k||l||n||o}
+function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s),l=migrar14(s),n=migrar15(s),o=migrar16(s),q=migrar17(s);return a||b||c||d||e||f||g||h||i||j||k||l||n||o||q}
+/* v17: dia em que a fatura é paga (Inter no dia 5, quando entra a receita) */
+function migrar17(s){
+  if(s.v>=17)return false;
+  for(const c of s.cartoes)if(c.paga==null)c.paga=c.id==='inter'?5:+c.vence||null;
+  s.v=17;s.log.unshift({ts:Date.now(),desc:'Gasolina e alimentação contadas por dias até o pagamento da fatura (Inter: dia 5)'});return true;
+}
 /* v16: alimentação volta ao máximo por semana (R$ 200) nos meses em que estava "sem limite" */
 function migrar16(s){
   if(s.v>=16)return false;const ms=[];
