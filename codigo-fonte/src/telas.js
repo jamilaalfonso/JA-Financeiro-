@@ -22,11 +22,10 @@ T.inicio=()=>{
   const venc=prox.filter(x=>x.data<isoHoje());if(venc.length)pen.push(`${venc.length} lançamento(s) com data já passada sem baixa. ${bt('Dar baixa nos que já aconteceram','baixa','','s')}`);
   return topo(NM().U?'Olá, §U§':'Olá',`${ml(H)} · hoje é ${dt(isoHoje())}`,bt('Novo gasto no cartão','compra','','p')+bt('Salvar cópia de segurança','backup','','v'))+
   pen.map(p=>`<div class="av"><span>${p}</span></div>`).join('')+
-  `<div class="g3">${kpi('Quanto tenho hoje',q.hoje,S.contas.map(c=>esc(c.nome.replace('Conta ',''))+' '+(c.saldo==null?'a informar':rs(q.sd.det.find(z=>z.c.id===c.id).v))).join(' · '),'saldo',q.hoje<0?'neg':'',IC.din)}
+  `<div class="g4">${kpi('Quanto tenho hoje',q.hoje,S.contas.map(c=>esc(c.nome.replace('Conta ',''))+' '+(c.saldo==null?'a informar':rs(q.sd.det.find(z=>z.c.id===c.id).v))).join(' · '),'saldo',q.hoje<0?'neg':'',IC.din)}
   ${kpi('Quanto ainda preciso até o fim do mês',q.falta,q.falta>q.hoje?`faltam ${rs(q.falta-q.hoje)} além do saldo`:'o saldo de hoje cobre','pagar','',IC.cal)}
-  ${kpi('Quanto tenho livre para gastar',Math.max(0,q.livreHoje),`projeção do que sobra no mês: <b class="${q.livreProj<0?'neg':'pos'}">${rs(q.livreProj)}</b>`,'livre',q.livreHoje>0?'pos':'',IC.liv)}</div>
-  <div class="g2" style="margin-top:14px">${q.cs.map(k=>{const ja=k.est,al=k.comida?k.comida.resta:0,pv=Math.max(0,k.total-ja-al),pa=k.total-k.teto;
-    return kpi('Limite para passar o mês no '+esc(k.c.nome),k.total,`Já na fatura ${rs(ja)} · Previsto ${rs(pv)}${al>EPS?` · Alimentação ${rs(al)}`:''}<br>${pa>EPS?`<span class="neg">Passa ${rs(pa)} do teto de ${rs(k.teto)}: ajuste os previstos</span>`:`Teto ${rs(k.teto)} · cabe, sobram ${rs(-pa)}`}`,'limite',pa>EPS?'neg':'',IC.car)}).join('')}</div>
+  ${kpi('Quanto tenho livre para gastar',Math.max(0,q.livreHoje),`projeção do que sobra no mês: <b class="${q.livreProj<0?'neg':'pos'}">${rs(q.livreProj)}</b>`,'livre',q.livreHoje>0?'pos':'',IC.liv)}
+  ${kpi('Limite para passar o mês',0,'','limite','',IC.car,`<div class="kc">${q.cs.map(k=>{const pa=k.total-k.teto;return`<div><span class="kn">${esc(k.c.nome)}</span><b class="${pa>EPS?'neg':''}">${rs(k.total)}</b><span class="ks ${pa>EPS?'neg':''}">${pa>EPS?`passa ${rs(pa)} do teto`:`sobram ${rs(-pa)} do teto`}</span></div>`}).join('')}</div>`)}</div>
   ${neg&&!S.contas.some(c=>c.saldo==null)?`<div class="av er" style="margin-top:14px"><span><b>Atenção:</b> pelo que está cadastrado, o saldo acumulado fica negativo em ${ml(neg.m)} (${rs(neg.fim)}).</span>${bt('Ver projeção','ir','data-v="projecao"','s')}</div>`:''}
   <div class="g2 sec"><div class="card"><h2>Próximos vencimentos e recebimentos</h2>${prox.length?`<div style="overflow-x:auto"><table style="margin-top:8px"><tbody>${prox.slice(0,9).map(x=>`<tr><td class="mut">${dt(x.data).slice(0,5)}</td><td>${esc(x.nome)}${x.data<isoHoje()?' <span class="tg er">vencido</span>':''}</td><td class="n ${x.q==='e'?'pos':''}">${x.q==='e'?'+':'−'} ${rs(x.pend)}</td><td class="n">${bt(x.q==='e'?'Recebi':'Paguei','quita',`data-v="${x.q}|${x.m}|${x.id}"`,'s')}</td></tr>`).join('')}</tbody></table></div>${prox.length>9?`<p class="mut pq" style="margin-top:8px">e mais ${prox.length-9} no painel mensal.</p>`:''}`:'<p class="vz">Nada pendente neste mês.</p>'}</div>
   <div class="card"><h2>Saldo acumulado nos próximos 12 meses</h2><div style="margin-top:10px">${grafico(P.map(r=>mc(r.m)),[{n:'Sobra do mês',t:'b',c:'#b98f3a',d:P.map(r=>r.sobra)},{n:'Saldo acumulado',c:'var(--verde)',d:P.map(r=>r.fim)}],400,600)}</div></div></div>
@@ -163,7 +162,7 @@ ${simCartoes(at)}
   <div class="tb sec"><table><thead><tr><th>Mês</th><th class="n">Sobra atual</th><th class="n">Sobra simulada</th><th class="n">Impacto no mês</th><th class="n">Saldo atual</th><th class="n">Saldo simulado</th></tr></thead><tbody>${A.map((r,i)=>{const b=B[i],d=b.sobra-r.sobra,c=v=>v<-EPS?'neg':'';return`<tr><td>${mc(r.m)}</td><td class="n ${c(r.sobra)}">${num(r.sobra)}</td><td class="n ${c(b.sobra)}">${num(b.sobra)}</td><td class="n ${d<-EPS?'neg':d>EPS?'pos':'mut'}">${Math.abs(d)<EPS?'—':num(d)}</td><td class="n ${c(r.fim)}">${num(r.fim)}</td><td class="n ${c(b.fim)}">${num(b.fim)}</td></tr>`}).join('')}</tbody></table></div>`;
 };
 
-const VERSAO='20/12 11h25';
+const VERSAO='20/12 11h40';
 const limMax=c=>c.limMax!=null?+c.limMax:c.id==='inter'?8000:null;
 /* efeito das simulações de compra no cartão: fatura, limite livre e alimentação mês a mês */
 function simCartoes(at){

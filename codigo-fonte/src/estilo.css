@@ -57,3 +57,5 @@ td input.qa{width:100px;min-width:80px;text-align:right;border-color:var(--ln)}
 details.dt{margin-top:14px;padding:14px 18px}details.dt>summary{list-style:none}details.dt>summary::-webkit-details-marker{display:none}details.dt>summary h3:before{content:'▸ ';color:var(--ouro)}details.dt[open]>summary h3:before{content:'▾ '}
 
 .av.simb{background:#2c5a44;color:#fff;position:sticky;top:0;z-index:5}.av.simb b{color:#f1d58a}
+.kc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:2px}.kc>div{display:flex;flex-direction:column;min-width:0}.kc .kn{font:400 12px system-ui,sans-serif;opacity:.75}.kc b{font-size:19px;white-space:nowrap}.kc .ks{font:400 11.5px system-ui,sans-serif;opacity:.8;margin-top:2px}.kc>div+div{border-left:1px solid var(--ln,#e5dccf);padding-left:10px}
+@media(max-width:760px){.g4:not(.mini)>.kp:nth-child(n+3){grid-column:1/-1}}
