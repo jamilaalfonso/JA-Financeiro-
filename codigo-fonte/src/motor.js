@@ -256,12 +256,19 @@ function eventos(s,de,n=24){
   for(const x of s.entradas)f(x,-1,x.nome);
   return ev.sort((a,b)=>a.m<b.m?-1:a.m>b.m?1:0);
 }
+/* livre de verdade: o menor saldo daqui para frente (dia a dia até o fim do mês que vem e fim de cada mês nos próximos 12), menos a reserva */
+function segurar(s,hoje,res){
+  const P=projecao(s,12);let mn=hoje,mot=null;
+  for(let i=0;i<2&&i<P.length;i++){const f=fluxo(s,P[i].m,P[i].ini);for(const e of f.ev){if(i===0&&e.feito)continue;if(e.saldo<mn-EPS){mn=e.saldo;mot={data:e.data,nome:e.nome}}}}
+  for(const r of P)if(r.fim<mn-EPS){mn=r.fim;mot={m:r.m}}
+  return{livreReal:mn-res,menorSaldo:mn,motivo:mot};
+}
 /* indicadores principais */
 function quatro(s){
   const H=mesReal(s),t=totais(s,H),sd=saldo(s),at=atrasados(s,H),cs=s.cartoes.map(c=>cartao(s,c,mesCart(s))),res=+s.config.reserva||0;
   const falta=t.aPagar+at.vd,receber=t.aReceber+at.ve;
   return{H,t,sd,at,cs,res,hoje:sd.total,falta,receber,limPrev:soma(cs,c=>c.restaFixa),limFalta:soma(cs,c=>c.falta),limDisp:soma(cs,c=>c.base),comida:cs.find(c=>c.comida),
-    livreHoje:sd.total-falta-res,livreProj:sd.total+receber-falta-res};
+    livreHoje:sd.total-falta-res,livreProj:sd.total+receber-falta-res,...segurar(s,sd.total,res)};
 }
 /* ---- SIMULAÇÃO: aplica efeitos numa cópia do estado ---- */
 function simular(s,sims){
