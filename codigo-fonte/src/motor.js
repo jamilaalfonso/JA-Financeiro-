@@ -339,7 +339,14 @@ function antecipar(s,x,de,q,desc,id){
 }
 
 /* ---- ATUALIZAÇÃO DE DADOS: cartões automáticos a partir de janeiro/2027 ---- */
-function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s),l=migrar14(s);return a||b||c||d||e||f||g||h||i||j||k||l}
+function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s),l=migrar14(s),n=migrar15(s);return a||b||c||d||e||f||g||h||i||j||k||l||n}
+/* v15: valor digitado na fatura (mês ainda não pago) passa a ser o teto do cartão daquele mês de compras */
+function migrar15(s){
+  if(s.v>=15)return false;const H=mesReal(s),mv=[];
+  for(const d of s.despesas){if(!d.fatura)continue;const k=s.cartoes.find(z=>z.id===d.fatura);if(!k)continue;
+    for(const m in s.meses){const r=s.meses[m].d&&s.meses[m].d[d.id];if(!r||r.atual==null||m<H||(r.pags||[]).length)continue;const cic=add(m,-off(k));(k.tetos??={})[cic]=r.atual;delete r.atual;mv.push(k.nome+' '+mc(cic)+' '+rs(k.tetos[cic]))}}
+  s.v=15;s.log.unshift({ts:Date.now(),desc:mv.length?'Valor digitado na fatura virou o teto do cartão: '+mv.join(', '):'Fatura ligada ao teto do cartão'});return true;
+}
 /* v14: compra única lançada duas vezes no mesmo mês (mesmo valor, mesma primeira palavra): fica a que veio do lançamento do mês, a repetida vai para a lixeira */
 function migrar14(s){
   if(s.v>=14)return false;

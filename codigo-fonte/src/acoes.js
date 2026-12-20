@@ -295,7 +295,9 @@ const mesAc=m=>{const A=S.acerto.meses[m]??={v:{},recs:[]};if(!temV(A))A.v={...a
 const C={
   mes:e=>{if(e.value){ui.m=e.value;render()}},hor:e=>{S.config.horizonte=+e.value;salvar();render()},horp:e=>{S.config.horizontePainel=+e.value;salvar();render()},
   fq:e=>{(ui.fd??={}).q=e.value;render()},fcat:e=>{(ui.fd??={}).cat=e.value;render()},fst:e=>{(ui.fd??={}).st=e.value;render()},
-  datual:(e,id,v)=>valorMes('d',id,v),eatual:(e,id,v)=>valorMes('e',id,v),
+  datual:(e,id,v)=>{const d=D(id),k=d&&d.fatura&&S.cartoes.find(z=>z.id===d.fatura);if(!k)return valorMes('d',id,v);
+    /* fatura: o valor vem do teto do cartão (mês das compras); mudar aqui muda o teto lá em Cartões */
+    const m=ui.m,cic=add(m,-off(k));mut(`Teto da fatura do ${k.nome} (compras de ${mc(cic)}): ${rs(v)}`,()=>{(k.tetos??={})[cic]=v;const r=S.meses[m]?.d?.[id];if(r)delete r.atual})},eatual:(e,id,v)=>valorMes('e',id,v),
   dpago:(e,id,v)=>aberto(ui.m)&&setPago('d',ui.m,id,v??0),erec:(e,id,v)=>aberto(ui.m)&&setPago('e',ui.m,id,v??0),
   aval:(e,id,v)=>aberto(ui.m)&&mut(`Acerto ${mc(ui.m)}: ${S.acerto.itens.find(i=>i.id===id).nome} ${rs(v||0)}`,()=>{mesAc(ui.m)[id]=v||0}),
   async apct(e,id,v){const i=S.acerto.itens.find(i=>i.id===id),m=ui.m,at=acerto(S,m).itens.find(x=>x.id===id).p;if(v==null||Math.abs(v-at)<EPS)return render();if(!(v>=0&&v<=100)){aviso('O percentual vai de 0 a 100.');return render()}
@@ -422,7 +424,7 @@ addEventListener('unhandledrejection',e=>{console.error(e.reason);aviso('Algo n�
 (async()=>{
   await abrir();const seed=JSON.parse($('#seed').textContent),g=await kg('estado');
   S=g&&!(seed.foto&&seed.foto>(g.savedAt||0))?g:seed;desfazer=S===g?(await kg('desfazer')||[]):[];
-  {const vv=lsg('ja-ver');if(vv!==VERSAO){lss('ja-ver',VERSAO);if(vv)setTimeout(()=>aviso('Aplicativo atualizado: versão '+VERSAO),800)}}const novo=S===seed;delete S.foto;const antes=JSON.stringify(S);if(migrar(S)&&!novo)desfazer.push({desc:'Atualização do aplicativo',s:antes.replace(/"v":\d+/,'"v":14')});await kp('estado',S);
+  {const vv=lsg('ja-ver');if(vv!==VERSAO){lss('ja-ver',VERSAO);if(vv)setTimeout(()=>aviso('Aplicativo atualizado: versão '+VERSAO),800)}}const novo=S===seed;delete S.foto;const antes=JSON.stringify(S);if(migrar(S)&&!novo)desfazer.push({desc:'Atualização do aplicativo',s:antes.replace(/"v":\d+/,'"v":15')});await kp('estado',S);
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
   ui.m=mesReal(S);if(!S.cartoes.length)ui.cart=null;const h=db&&await kg('pasta');if(h&&h.queryPermission){ui.pasta=h.name;ui.pastaOk=await h.queryPermission({mode:'readwrite'})==='granted'}
   render();rodape();

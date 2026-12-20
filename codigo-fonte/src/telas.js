@@ -192,7 +192,7 @@ ${simCartoes(at)}
   <div class="tb sec"><table><thead><tr><th>Mês</th><th class="n">Sobra atual</th><th class="n">Sobra simulada</th><th class="n">Impacto no mês</th><th class="n">Saldo atual</th><th class="n">Saldo simulado</th></tr></thead><tbody>${A.map((r,i)=>{const b=B[i],d=b.sobra-r.sobra,c=v=>v<-EPS?'neg':'';return`<tr><td>${mc(r.m)}</td><td class="n ${c(r.sobra)}">${num(r.sobra)}</td><td class="n ${c(b.sobra)}">${num(b.sobra)}</td><td class="n ${d<-EPS?'neg':d>EPS?'pos':'mut'}">${Math.abs(d)<EPS?'—':num(d)}</td><td class="n ${c(r.fim)}">${num(r.fim)}</td><td class="n ${c(b.fim)}">${num(b.fim)}</td></tr>`}).join('')}</tbody></table></div>`;
 };
 
-const VERSAO='20/12 19h25'
+const VERSAO='20/12 19h45'
 const pagoPor=x=>{const d=S.despesas.find(z=>z.id===x.id);if(!d)return'';if(d.fatura)return'fatura paga pela '+(S.contas.find(c=>c.id===contaDesp(d))||{nome:'conta'}).nome;const c=S.contas.find(z=>z.id===contaDesp(d));return (d.forma&&d.forma!=='Conta'?d.forma+' · ':'')+(c?c.nome:'conta')};;
 const limMax=c=>c.limMax!=null?+c.limMax:c.id==='inter'?8000:null;
 /* efeito das simulações de compra no cartão: fatura, limite livre e alimentação mês a mês */
