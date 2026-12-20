@@ -323,7 +323,14 @@ function antecipar(s,x,de,q,desc,id){
 }
 
 /* ---- ATUALIZAÇÃO DE DADOS: cartões automáticos a partir de janeiro/2027 ---- */
-function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s);return a||b||c||d||e||f||g||h||i}
+function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s);return a||b||c||d||e||f||g||h||i||j}
+/* v12: alimentação sempre calculada pelo que sobra no teto (mantém só o máximo por semana) */
+function migrar12(s){
+  if(s.v>=12)return false;
+  for(const p of s.previsoes)if(norm(p.nome).startsWith('alimenta')){p.sobra=true;p.modo='valor';p.a=0;p.b=0;
+    if(p.aj)for(const m in p.aj){const k=p.aj[m],mx=k.max;p.aj[m]=mx!=null?{max:mx}:{};if(!Object.keys(p.aj[m]).length)delete p.aj[m]}}
+  s.v=12;s.log.unshift({ts:Date.now(),desc:'Alimentação volta a ser calculada pelo que sobra no teto do cartão'});return true;
+}
 /* v11: deslocamento da avó (férias) separado das terapias no acerto */
 function migrar11(s){
   if(s.v>=11)return false;
