@@ -263,12 +263,19 @@ function segurar(s,hoje,res){
   for(const r of P)if(r.fim<mn-EPS){mn=r.fim;mot={m:r.m}}
   return{livreReal:mn-res,menorSaldo:mn,motivo:mot};
 }
+/* o saldo de hoje também paga as faturas do mês de compras em andamento: o que já foi gasto e o que ainda vai ser (gasolina, alimentação...) */
+function faturasAndamento(s,H,cs,base){
+  const fat=cs.map(k=>({c:k.c,v:k.total,vence:venceEm(k.c,k.m)})),tot=soma(fat,f=>f.v),ult=fat.reduce((a,f)=>f.vence>a?f.vence:a,'');
+  const N=add(H,1),ent=linhasE(s,N).filter(x=>N+'-'+p2(x.dia||28)<=ult&&x.pend>EPS);
+  const dsp=linhasD(s,N).filter(x=>!x.fatura&&N+'-'+p2(x.dia||28)<=ult&&x.pend>EPS);
+  return{fat,fatTot:tot,livreFat:base-tot,entAntes:ent,dspAntes:dsp,entAntesV:soma(ent,x=>x.pend)-soma(dsp,x=>x.pend)};
+}
 /* indicadores principais */
 function quatro(s){
   const H=mesReal(s),t=totais(s,H),sd=saldo(s),at=atrasados(s,H),cs=s.cartoes.map(c=>cartao(s,c,mesCart(s))),res=+s.config.reserva||0;
   const falta=t.aPagar+at.vd,receber=t.aReceber+at.ve;
   return{H,t,sd,at,cs,res,hoje:sd.total,falta,receber,limPrev:soma(cs,c=>c.restaFixa),limFalta:soma(cs,c=>c.falta),limDisp:soma(cs,c=>c.base),comida:cs.find(c=>c.comida),
-    livreHoje:sd.total-falta-res,livreProj:sd.total+receber-falta-res,...segurar(s,sd.total,res)};
+    livreHoje:sd.total-falta-res,livreProj:sd.total+receber-falta-res,...faturasAndamento(s,H,cs,sd.total-falta-res)};
 }
 /* ---- SIMULAÇÃO: aplica efeitos numa cópia do estado ---- */
 function simular(s,sims){
