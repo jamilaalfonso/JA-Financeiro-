@@ -652,7 +652,8 @@ function cartao(s,c,m,ajuste=0){
   const espTeto=teto-est,espLim=cur?d.atual:m>H&&lim!=null?lim-lanc-rem:Infinity;
   const base=Math.min(espTeto,espLim)+ajuste;
   const usadoDe=p=>soma(s.compras.filter(g=>g.prev===p.id&&(p.mes||ciclo(c,g.data)===m)),g=>g.v/(g.n||1));
-  const linhas=previsoesDo(s,c,m).map(p=>{const usado=usadoDe(p),prev=p.sobra?0:plano(p,m);return{...p,prev,usado,resta:p.sobra?0:Math.max(0,prev-usado),estouro:p.sobra?0:Math.max(0,usado-prev)}});
+  const fr=cur?Math.min(1,semanasRest(m)/semanasMes(m)):1; /* mês em andamento: o que já passou está no limite usado do banco */
+  const linhas=previsoesDo(s,c,m).map(p=>{const usado=usadoDe(p),prev=p.sobra?0:plano(p,m),prop=!p.sobra&&p.modo!=='valor'&&fr<1;return{...p,prev,usado,resta:p.sobra?0:Math.max(0,prop?Math.min(prev-usado,prev*fr):prev-usado),prop:prop?{f:fr,r:semanasRest(m),n:semanasMes(m)}:null,estouro:p.sobra?0:Math.max(0,usado-prev)}});
   const restaFixa=soma(linhas,l=>l.resta),folga=base-restaFixa,sb=linhas.filter(l=>l.sobra),sem=semanasRest(m);
   for(const l of sb){l.semanas=cur?sem:nSem(l,m);l.resta=Math.max(0,folga)/sb.length;if(+l.max>0)l.resta=Math.min(l.resta,+l.max*l.semanas);l.prev=l.usado+l.resta;l.porSemana=l.resta/l.semanas;l.noTeto=+l.max>0&&l.porSemana>=+l.max-EPS}
   const resta=soma(linhas,l=>l.resta),parc=L.filter(x=>x.parc),usado=soma(linhas,l=>l.usado);
@@ -1155,7 +1156,7 @@ T.cartoes=()=>{
     <details class="card dt"><summary><h3>Parcelas e gastos lançados</h3></summary><div class="g2" style="margin-top:10px"><div><h3>Quando cada parcela termina</h3>${seg.length?`<table style="margin-top:6px"><thead><tr><th>Item</th><th>Última</th><th class="n">Faltam</th><th class="n">Total a pagar</th></tr></thead><tbody>${seg.map(x=>`<tr><td>${esc(x.nome)}</td><td>${x.fim?mc(x.fim)+`<div class="mut pq">vence ${dt(venceEm(c,x.fim)).slice(0,5)}</div>`:'sem fim'}</td><td class="n">${x.fim?x.n+'x':'—'}</td><td class="n">${x.fim?num(x.falta):num(x.v)+'/mês'}</td></tr>`).join('')}</tbody></table>`:'<p class="vz">Nenhuma parcela neste cartão.</p>'}<div class="mem"><div><span>Limite total contratado</span><span>${c.limite?rs(c.limite):'a informar'}</span></div><div><span>Limite temporário</span><span>${rs(c.temp)}</span></div><div><span>Limite utilizado hoje</span><span>${k.utilizado==null?'—':rs(k.utilizado)}</span></div><div><span>Parcelas depois de ${mc(m)}, ocupando limite</span><span>${rs(k.rem)}</span></div><div><span>Fatura que vence em ${dt(H+'-'+p2(c.vence))}</span><span>${fp?rs(fp.atual)+(fp.pend<EPS?' · paga':''):'—'}</span></div></div></div>
     <div><h3>Gastos lançados em ${mc(m)}</h3>${(()=>{const g=S.compras.filter(x=>x.cartao===c.id&&ciclo(c,x.data)===m).sort((a,b)=>a.data<b.data?1:-1);return g.length?`<table><tbody>${g.map(x=>`<tr><td class="mut">${dt(x.data).slice(0,5)}</td><td>${esc(x.desc)}${x.n>1?` <span class="mut">${x.n}x</span>`:''}<div class="mut pq">${esc((S.previsoes.find(p=>p.id===x.prev)||{nome:'Imprevisto'}).nome)} · ${x.refletida?'já no limite do banco':'ainda não refletido'}</div></td><td class="n">${num(x.v)}</td><td class="n"><button class="ic" data-a="gedit" data-v="${x.id}" aria-label="Editar">✎</button><button class="ic" data-a="gdel" data-v="${x.id}" aria-label="Excluir">✕</button></td></tr>`).join('')}</tbody></table>`:'<p class="vz">Nenhum gasto lançado.</p>'})()}</div></div></details></section>`}).join('');
 };
-const comoCalc=(l,m)=>({valor:'valor mensal',qtd:`${l.b} × ${rs(l.a)}`,dias:`${l.b} dias × ${rs(l.a)}`,semana:`${l.b>1?l.b+'x por semana × ':''}${nSem(l,m)} semanas × ${rs(l.a)}`,viagem:`${l.b} viagens × ${l.d||1}x por semana × ${nSem(l,m)} semanas × ${rs(l.a)}`}[l.modo]+(l.acerto?' · entra no acerto':''));
+const comoCalc=(l,m)=>({valor:'valor mensal',qtd:`${l.b} × ${rs(l.a)}`,dias:`${l.b} dias × ${rs(l.a)}`,semana:`${l.b>1?l.b+'x por semana × ':''}${nSem(l,m)} semanas × ${rs(l.a)}`,viagem:`${l.b} viagens × ${l.d||1}x por semana × ${nSem(l,m)} semanas × ${rs(l.a)}`}[l.modo]+(l.prop?` · faltam ${l.prop.r} de ${l.prop.n} semanas`:'')+(l.acerto?' · entra no acerto':''));
 
 T.projecao=()=>{
   const n=S.config.horizonte,P=projecao(S,n),ev=eventos(S,P[0].m,n),ab=ui.ab;
@@ -1184,7 +1185,7 @@ ${simCartoes(at)}
   <div class="tb sec"><table><thead><tr><th>Mês</th><th class="n">Sobra atual</th><th class="n">Sobra simulada</th><th class="n">Impacto no mês</th><th class="n">Saldo atual</th><th class="n">Saldo simulado</th></tr></thead><tbody>${A.map((r,i)=>{const b=B[i],d=b.sobra-r.sobra,c=v=>v<-EPS?'neg':'';return`<tr><td>${mc(r.m)}</td><td class="n ${c(r.sobra)}">${num(r.sobra)}</td><td class="n ${c(b.sobra)}">${num(b.sobra)}</td><td class="n ${d<-EPS?'neg':d>EPS?'pos':'mut'}">${Math.abs(d)<EPS?'—':num(d)}</td><td class="n ${c(r.fim)}">${num(r.fim)}</td><td class="n ${c(b.fim)}">${num(b.fim)}</td></tr>`}).join('')}</tbody></table></div>`;
 };
 
-const VERSAO='20/12 13h50';
+const VERSAO='20/12 14h10';
 const limMax=c=>c.limMax!=null?+c.limMax:c.id==='inter'?8000:null;
 /* efeito das simulações de compra no cartão: fatura, limite livre e alimentação mês a mês */
 function simCartoes(at){

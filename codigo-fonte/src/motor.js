@@ -156,7 +156,8 @@ function cartao(s,c,m,ajuste=0){
   const espTeto=teto-est,espLim=cur?d.atual:m>H&&lim!=null?lim-lanc-rem:Infinity;
   const base=Math.min(espTeto,espLim)+ajuste;
   const usadoDe=p=>soma(s.compras.filter(g=>g.prev===p.id&&(p.mes||ciclo(c,g.data)===m)),g=>g.v/(g.n||1));
-  const linhas=previsoesDo(s,c,m).map(p=>{const usado=usadoDe(p),prev=p.sobra?0:plano(p,m);return{...p,prev,usado,resta:p.sobra?0:Math.max(0,prev-usado),estouro:p.sobra?0:Math.max(0,usado-prev)}});
+  const fr=cur?Math.min(1,semanasRest(m)/semanasMes(m)):1; /* mês em andamento: o que já passou está no limite usado do banco */
+  const linhas=previsoesDo(s,c,m).map(p=>{const usado=usadoDe(p),prev=p.sobra?0:plano(p,m),prop=!p.sobra&&p.modo!=='valor'&&fr<1;return{...p,prev,usado,resta:p.sobra?0:Math.max(0,prop?Math.min(prev-usado,prev*fr):prev-usado),prop:prop?{f:fr,r:semanasRest(m),n:semanasMes(m)}:null,estouro:p.sobra?0:Math.max(0,usado-prev)}});
   const restaFixa=soma(linhas,l=>l.resta),folga=base-restaFixa,sb=linhas.filter(l=>l.sobra),sem=semanasRest(m);
   for(const l of sb){l.semanas=cur?sem:nSem(l,m);l.resta=Math.max(0,folga)/sb.length;if(+l.max>0)l.resta=Math.min(l.resta,+l.max*l.semanas);l.prev=l.usado+l.resta;l.porSemana=l.resta/l.semanas;l.noTeto=+l.max>0&&l.porSemana>=+l.max-EPS}
   const resta=soma(linhas,l=>l.resta),parc=L.filter(x=>x.parc),usado=soma(linhas,l=>l.usado);
