@@ -6,6 +6,9 @@ const soma=(a,f=x=>x)=>a.reduce((t,x)=>t+(+f(x)||0),0);
 const p2=n=>String(n).padStart(2,'0');
 const isoHoje=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
 const mesReal=s=>{const h=isoHoje().slice(0,7);return h<s.config.inicio?s.config.inicio:h};
+/* cartões começam em jan/27 mesmo quando o controle começa antes (dezembro entra só no caixa) */
+const cartIni=s=>{const a=s.config.inicioCartao||'2027-01',b=s.config.inicio;return a>b?a:b};
+const mesCart=s=>{const h=isoHoje().slice(0,7),c=cartIni(s);return h<c?c:h};
 const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 const EPS=.005;
 
@@ -56,7 +59,7 @@ function acerto(s,m){
   const {v,de}=acertoVals(s,m),M=s.acerto.meses[m]||{};
   const itens=s.acerto.itens.filter(i=>itemVale(i,m)).map(i=>{const dc=v[i.id]==null?doCartao(s,i,m):null,valor=valItem(i,v,m,s)||0,so=M.p&&M.p[i.id]!=null,pct=so?M.p[i.id]:vig(i.pct,m);return{...i,valor,doCartao:dc!=null,desc:i.desc?vig(i.desc,m)||'':'',p:pct,soMes:so,parte:valor*pct/100}});
   const bruto=soma(itens.filter(i=>i.grupo!=='ded'),i=>i.parte),ded=soma(itens.filter(i=>i.grupo==='ded'),i=>i.parte);
-  const recs=M.recs||[],liq=Math.max(0,bruto-ded),rec=soma(recs,r=>r.v);
+  const recs=M.recs||[],liq=M.na?0:Math.max(0,bruto-ded),rec=soma(recs,r=>r.v);
   const limite=m+'-'+p2(s.acerto.dia),pend=M.quitado?0:Math.max(0,liq-rec);
   const status=liq<EPS&&rec<EPS?'Sem valores':pend<EPS?'Recebido':limite<isoHoje()?'Atrasado':rec>0?'Parcial':'A receber';
   return{itens,bruto,ded,liq,recs,rec,limite,pend,status,repetido:de,excedente:Math.max(0,rec-liq),obs:M.obs||''};
@@ -142,7 +145,7 @@ function dispCartao(s,c){
 }
 /* Mês do cartão. Dois tetos valem ao mesmo tempo: o valor máximo da fatura e o limite do banco. */
 function cartao(s,c,m,ajuste=0){
-  const R0=isoHoje().slice(0,7),H=R0<s.config.inicio?s.config.inicio:R0,cur=m===R0&&R0>=s.config.inicio,d=dispCartao(s,c),L=lancCiclo(s,c,m),lanc=soma(L,x=>x.v),teto=tetoDe(s,c,m);
+  const R0=isoHoje().slice(0,7),CI=cartIni(s),H=R0<CI?CI:R0,cur=m===R0&&R0>=CI,d=dispCartao(s,c),L=lancCiclo(s,c,m),lanc=soma(L,x=>x.v),teto=tetoDe(s,c,m);
   const lim=c.limite?(+c.limite||0)+(+c.temp||0):null,rem=parcAte(s,c,add(m,1));
   let est=lanc;
   if(cur&&lim!=null){ /* o que o banco já consumiu neste ciclo, descoberto pelo limite */
@@ -165,14 +168,14 @@ function cartao(s,c,m,ajuste=0){
 }
 /* sequência de meses, com o limite livre antes de pagar a fatura anterior e no fim do mês */
 function planoCartao(s,c,n=12,de){
-  const R=isoHoje().slice(0,7),H=mesReal(s),de0=de&&de>H?de:H,out=[];let ant=null;
+  const R=isoHoje().slice(0,7),H=mesCart(s),de0=de&&de>H?de:H,out=[];let ant=null;
   for(let m=H;out.length<n;m=add(m,1)){const k=cartao(s,c,m);k.antes=k.lim!=null&&ant?k.lim-ant.total-k.lanc-k.rem:null;k.fimLim=k.lim!=null?k.lim-k.total-k.rem:null;ant=k;if(m>=de0)out.push(k)}
   return out;
 }
 /* meses em que o caixa fecha negativo: sugere baixar o teto da fatura paga naquele mês */
 function apertos(s,c,n=12){
   const out=[],P=projecao(s,n),min=+c.tetoMin||2000;
-  for(const r of P){if(r.sobra>=-EPS)continue;const q=add(r.m,-off(c));if(q<s.config.inicio)continue;
+  for(const r of P){if(r.sobra>=-EPS)continue;const q=add(r.m,-off(c));if(q<cartIni(s))continue;
     const teto=tetoDe(s,c,q),k=cartao(s,c,q),piso=Math.max(min,Math.ceil((k.est+k.restaFixa)/10)*10),sug=Math.max(piso,Math.floor((teto+r.sobra)/10)*10);
     if(sug<teto-EPS||teto<=piso+EPS)out.push({pago:r.m,ciclo:q,sobra:r.sobra,teto,sug:Math.min(sug,teto),resta:Math.min(0,r.sobra+(teto-Math.min(sug,teto))),piso})}
   return out;
@@ -255,7 +258,7 @@ function eventos(s,de,n=24){
 }
 /* indicadores principais */
 function quatro(s){
-  const H=mesReal(s),t=totais(s,H),sd=saldo(s),at=atrasados(s,H),cs=s.cartoes.map(c=>cartao(s,c,H)),res=+s.config.reserva||0;
+  const H=mesReal(s),t=totais(s,H),sd=saldo(s),at=atrasados(s,H),cs=s.cartoes.map(c=>cartao(s,c,mesCart(s))),res=+s.config.reserva||0;
   const falta=t.aPagar+at.vd,receber=t.aReceber+at.ve;
   return{H,t,sd,at,cs,res,hoje:sd.total,falta,receber,limPrev:soma(cs,c=>c.restaFixa),limFalta:soma(cs,c=>c.falta),limDisp:soma(cs,c=>c.base),comida:cs.find(c=>c.comida),
     livreHoje:sd.total-falta-res,livreProj:sd.total+receber-falta-res};

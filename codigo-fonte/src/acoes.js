@@ -79,7 +79,7 @@ const nomeC=id=>(S.cartoes.find(c=>c.id===id)||{}).nome;
 const estouros=(s,c)=>planoCartao(s,c,12).filter(k=>k.falta>EPS||k.total>k.teto+EPS);
 async function compra(v){
   if(!S.cartoes.length)return aviso('Cadastre um cartão primeiro.');
-  const [c0,p0]=(v||'').split('|'),g=v&&S.compras.find(x=>x.id===v),H=mesReal(S),ms=[...new Set([ui.tela==='cartoes'?ui.m:H,H])];
+  const [c0,p0]=(v||'').split('|'),g=v&&S.compras.find(x=>x.id===v),H=mesCart(S),ms=[...new Set([ui.tela==='cartoes'?ui.m:H,H])];
   const vis={},ps=S.cartoes.flatMap(c=>ms.flatMap(m=>previsoesDo(S,c,m))).filter(p=>!vis[p.id]&&(vis[p.id]=1));
   const o=await form(g?'Editar gasto':'Novo gasto no cartão',[{k:'desc',l:'Descrição',v:g?.desc||(p0?S.previsoes.find(p=>p.id===p0).nome:''),ob:1,w:1},{k:'v',l:'Valor total',t:'money',v:g?.v,ob:1},{k:'data',l:'Data da compra',t:'date',v:g?.data||(ui.tela==='cartoes'&&ui.m>H?ui.m+'-01':isoHoje()),ob:1},
     {k:'prev',l:'Desconta de qual previsão?',t:'select',w:1,v:g?g.prev||'':p0||'',op:[['','Nenhuma, é um imprevisto'],...ps.map(p=>[p.id,`${nomeC(p.cartao)}: ${p.nome}${p.mes?' ('+mc(p.mes)+')':''}`])]},
@@ -93,7 +93,7 @@ async function compra(v){
 /* testa uma compra antes de fazer */
 async function cabe(){
   if(!S.cartoes.length)return aviso('Cadastre um cartão primeiro.');
-  const H=mesReal(S),o=await form('Cabe no cartão?',[{k:'cartao',l:'Cartão',t:'select',op:S.cartoes.map(c=>[c.id,c.nome]),w:1},{k:'v',l:'Valor total',t:'money',ob:1},{k:'n',l:'Parcelas',t:'number',v:1,ob:1},{k:'m',l:'Mês da compra',t:'month',v:ui.m>H?ui.m:H,ob:1}],'Testar');
+  const H=mesCart(S),o=await form('Cabe no cartão?',[{k:'cartao',l:'Cartão',t:'select',op:S.cartoes.map(c=>[c.id,c.nome]),w:1},{k:'v',l:'Valor total',t:'money',ob:1},{k:'n',l:'Parcelas',t:'number',v:1,ob:1},{k:'m',l:'Mês da compra',t:'month',v:ui.m>H?ui.m:H,ob:1}],'Testar');
   if(!o||!(o.v>0))return;const s=JSON.parse(JSON.stringify(S)),n=Math.max(1,o.n);if(o.m<H)o.m=H;
   s.compras.push({id:'teste',cartao:o.cartao,desc:'Teste',v:o.v,data:o.m===H?isoHoje():o.m+'-01',prev:null,n,refletida:false});
   const c=S.cartoes.find(x=>x.id===o.cartao),N=Math.min(24,mi(o.m)-mi(H)+Math.max(n,3)),A_=planoCartao(S,c,N,o.m).slice(0,Math.max(n,3)),B=planoCartao(s,s.cartoes.find(x=>x.id===o.cartao),N,o.m).slice(0,Math.max(n,3)),ruim=B.filter((k,i)=>k.falta>A_[i].falta+EPS||(k.total>k.teto+EPS&&k.total>A_[i].total+EPS)),com=B.some(k=>k.comida);
@@ -264,7 +264,7 @@ const A={
   async sren(v){const x=S.simulacoes.find(z=>z.id===v),o=await form('Renomear simulação',[{k:'nome',l:'Nome',v:x.nome,ob:1,w:1}]);if(o)mut('Simulação renomeada: '+o.nome,()=>{x.nome=o.nome});editaSim(v)},
   async sof(v){const x=S.simulacoes.find(z=>z.id===v);if(!await confirma('Tornar oficial','Os lançamentos desta simulação passam a fazer parte das suas despesas e receitas.','Tornar oficial'))return;mut('Simulação virou dado oficial: '+x.nome,()=>{S=Object.assign(S,simular(S,[x]));for(const L of[S.despesas,S.entradas])for(const d of L)if(String(d.id).startsWith('sim')){d.id=uid();d.nome=d.nome.replace('[Simulação] ','');if(d.cat==='Simulação')d.cat='Outros'}S.simulacoes=S.simulacoes.filter(z=>z.id!==v)})},
   async backup(){const ok=await gravarArq(JSONB(),`JA_copia_de_seguranca_${isoHoje()}.json`,{description:'Cópia de segurança',accept:{'application/json':['.json']}});if(ok){S.config.ultimoBackup=Date.now();salvar();render();aviso('Cópia de segurança salva.')}},
-  restaura(){arquivo('',async f=>{let d;try{d=JSON.parse((await f.text()).replace(/^\uFEFF/,''));d=d.dados||d;if(!d.despesas||!d.acerto)throw 0}catch(e){return aviso('Este arquivo não é uma cópia de segurança do aplicativo.')}
+  restaura(){arquivo('',async f=>{let d;try{d=JSON.parse((await f.text()).replace(/^\uFEFF/,''));d=d.dados||d;if(d.tipo==='ja-mes')return aplicaMes(d);if(!d.despesas||!d.acerto)throw 0}catch(e){return aviso('Este arquivo não é uma cópia de segurança do aplicativo.')}
     if(await confirma('Restaurar cópia','Os dados atuais serão trocados pelos desta cópia. Dá para desfazer logo depois.','Restaurar'))mut('Cópia restaurada: '+f.name,()=>{const l=S.log;S=d;migrar(S);S.log=[...l,...(d.log||[])].slice(0,800)})})},
   async pasta(){try{const h=await showDirectoryPicker({mode:'readwrite'});await kp('pasta',h);ui.pasta=h.name;ui.pastaOk=true;await gravaPasta(true);render()}catch(e){if(e.name!=='AbortError')aviso('O navegador não permitiu usar esta pasta.')}},
   async pastaok(){const h=await kg('pasta');ui.pastaOk=h&&await h.requestPermission({mode:'readwrite'})==='granted';if(ui.pastaOk)await gravaPasta(true);render()},
@@ -419,3 +419,31 @@ addEventListener('unhandledrejection',e=>{console.error(e.reason);aviso('Algo n�
   render();rodape();
   document.addEventListener('visibilitychange',async()=>{if(document.hidden||SR||$('#dlg').open||(typeof syncOk==='function'&&syncOk()&&lsg('ja-conta')))return;const n=await kg('estado');if(n&&n.savedAt>S.savedAt){S=n;desfazer=await kg('desfazer')||[];render();aviso('Dados atualizados por outra janela.')}});
 })();
+
+/* arquivo de lançamentos de um mês (ex.: dezembro): junta ao que já existe, sem trocar os dados */
+async function aplicaMes(F){
+  const m=F.m;if(!/^\d{4}-\d{2}$/.test(m||''))return aviso('Arquivo de mês inválido.');
+  const ok=await confirma('Lançar '+mc(m),`Este arquivo lança ${F.d.length} despesas e ${F.e.length} entradas de ${mc(m)}, como pagas e recebidas. O que você já tem não é apagado. Dá para desfazer logo depois.`,'Lançar');if(!ok)return;
+  const rel={novas:[],cartao:[]};
+  mut('Lançamentos de '+mc(m),()=>{
+    if(!S.config.inicioCartao)S.config.inicioCartao=S.config.inicio>'2027-01'?S.config.inicio:'2027-01';
+    if(m<S.config.inicio)S.config.inicio=m;
+    const dt_=(dia)=>m+'-'+p2(Math.min(28,+dia||1));
+    for(const r of F.d){
+      const nm=[r.nome,...(r.outros||[])].map(norm);
+      let x=S.despesas.find(q=>!q.excluida&&nm.includes(norm(q.nome))&&occ(q,m));
+      if(x&&x.cartao){rel.cartao.push(r.nome);continue}
+      if(!x){x={id:uid(),nome:r.nome,cat:(S.categorias.includes(r.cat)||S.categorias.push(r.cat),r.cat),tipo:r.tipo==='Mensal'?'Única':r.tipo,vals:[{de:r.tipo==='Mensal'?m:r.ini||m,v:r.v}],ini:r.tipo==='Mensal'?m:r.ini||m,n:r.tipo==='Mensal'?1:r.n||null,fim:null,dia:r.dia,ativo:true,forma:'Conta',obs:''};S.despesas.push(x);rel.novas.push(r.nome)}
+      const c=cel(m,'d',x.id);c.atual=r.mes;
+      if(r.pago){if(r.mes>EPS)c.pags=[{v:r.mes,data:dt_(r.dia),ts:0}];else c.quitado=true}
+    }
+    for(const r of F.e){
+      const x=S.entradas.find(q=>norm(q.nome).startsWith(norm(r.nome)));if(!x)continue;
+      const c=cel(m,'e',x.id),v=r.v??vig(x.vals,m);if(r.v!=null)c.atual=r.v;
+      if(r.rec)c.recs=[{v,data:dt_(r.dia??x.dia),ts:0}];
+    }
+    if(F.acertoNa){(S.acerto.meses[m]??={}).na=true}
+  });
+  ui.m=m;render();
+  aviso(`${mc(m)} lançado.`+(rel.novas.length?` Novas despesas: ${rel.novas.join(', ')}.`:'')+(rel.cartao.length?` Já estão no cartão, ficaram de fora: ${rel.cartao.join(', ')}.`:''));
+}

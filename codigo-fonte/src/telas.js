@@ -96,6 +96,7 @@ T.acerto=()=>{
 
 const caixa=(r,v,s,c='')=>`<div class="card"><p class="mut pq">${r}</p><div class="kp" style="border:0;padding:0;box-shadow:none;cursor:default;background:none"><div class="v ${c}">${v}</div></div><p class="mut pq">${s}</p></div>`;
 T.cartoes=()=>{
+  if(ui.m<cartIni(S))ui.m=cartIni(S);
   const m=ui.m,H=mesReal(S),R=isoHoje().slice(0,7),sel=S.cartoes.find(c=>c.id===ui.cart)||S.cartoes[0];
   const abas=`<div class="abas" role="tablist">${S.cartoes.map(c=>{const k=cartao(S,c,m),ruim=k.falta>EPS||k.total>k.teto+EPS;return`<button role="tab" aria-selected="${c===sel}" class="${c===sel?'on':''}" data-a="ctab" data-v="${c.id}"><b>${esc(c.nome)}</b><span class="${ruim?'neg':'mut'}">${rs(k.total)} de ${rs(k.teto)}</span></button>`}).join('')}</div>`;
   if(!sel)return topo('Cartões','')+`<div class="card vz">Nenhum cartão cadastrado. ${bt('Novo cartão','cnovo','','p')}</div>`;
@@ -162,7 +163,7 @@ ${simCartoes(at)}
   <div class="tb sec"><table><thead><tr><th>Mês</th><th class="n">Sobra atual</th><th class="n">Sobra simulada</th><th class="n">Impacto no mês</th><th class="n">Saldo atual</th><th class="n">Saldo simulado</th></tr></thead><tbody>${A.map((r,i)=>{const b=B[i],d=b.sobra-r.sobra,c=v=>v<-EPS?'neg':'';return`<tr><td>${mc(r.m)}</td><td class="n ${c(r.sobra)}">${num(r.sobra)}</td><td class="n ${c(b.sobra)}">${num(b.sobra)}</td><td class="n ${d<-EPS?'neg':d>EPS?'pos':'mut'}">${Math.abs(d)<EPS?'—':num(d)}</td><td class="n ${c(r.fim)}">${num(r.fim)}</td><td class="n ${c(b.fim)}">${num(b.fim)}</td></tr>`}).join('')}</tbody></table></div>`;
 };
 
-const VERSAO='20/12 11h55';
+const VERSAO='20/12 12h20';
 const limMax=c=>c.limMax!=null?+c.limMax:c.id==='inter'?8000:null;
 /* efeito das simulações de compra no cartão: fatura, limite livre e alimentação mês a mês */
 function simCartoes(at){
