@@ -60,3 +60,4 @@ details.dt{margin-top:14px;padding:14px 18px}details.dt>summary{list-style:none}
 .kc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:2px}.kc>div{display:flex;flex-direction:column;min-width:0}.kc .kn{font:400 12px system-ui,sans-serif;opacity:.75}.kc b{font-size:19px;white-space:nowrap}.kc .ks{font:400 11.5px system-ui,sans-serif;opacity:.8;margin-top:2px}.kc>div+div{border-left:1px solid var(--ln,#e5dccf);padding-left:10px}
 @media(max-width:760px){.g4:not(.mini)>.kp:nth-child(n+3){grid-column:1/-1}}
 .kc .ks{white-space:normal;overflow-wrap:anywhere}.kc b{overflow-wrap:anywhere}
+@media(max-width:760px){.g4:not(.mini){grid-template-columns:minmax(0,1fr)}}
