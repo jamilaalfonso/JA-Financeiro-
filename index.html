@@ -543,6 +543,8 @@ function ultima(x){
 
 /* ---- CONTROLE BÁ / JAJA (mesmo site): total da babá por mês, sem Uber ---- */
 const babaRes=(s,m)=>{const r=s.babaApp&&s.babaApp.meses&&s.babaApp.meses[m];return r&&r.total!=null?r:null};
+/* margem do previsto da babá: por período (vigência) e por mês avulso */
+const margemBaba=(x,m)=>{const B=x.baba||{};if(B.so&&B.so[m]!=null)return +B.so[m];if(B.margens&&B.margens.length)return vig(B.margens,m);return B.margem??300};
 const babaItem=(s,i)=>s.despesas.some(d=>d.baba&&d.vinculo&&d.vinculo.item===i.id);
 /* ---- ACERTO JASMINE / ROBERTO ---- */
 const temV=o=>o&&o.v&&Object.keys(o.v).length;
@@ -715,7 +717,7 @@ function linhasD(s,m){
     if(x.fatura){const c=s.cartoes.find(q=>q.id===x.fatura);if(c){auto=c.modoFat==='calc'?fatura(s,c,m).total:Math.max(prev,soma(lancFatura(s,c,m),q=>q.v));vinc='Ligada à fatura do cartão'}}
     if(x.vinculo&&(!x.vinculo.ate||m<=x.vinculo.ate)&&(!x.vinculo.de||m>=x.vinculo.de)){const it=s.acerto.itens.find(i=>i.id===x.vinculo.item),v=it&&itemVale(it,m)?valItem(it,acertoVals(s,m).v,m,s):null;if(v!=null){auto=+v;vinc='Vem do acerto da §F§';if(x.baba&&babaRes(s,m)&&(acertoVals(s,m).v[it.id]==null))vinc='Vem do Controle BÁ / Jaja (pelo acerto)'}}
     else if(x.baba&&babaRes(s,m)){auto=babaRes(s,m).total;vinc='Vem do Controle BÁ / Jaja'}
-    if(x.baba&&babaRes(s,m)&&r.prev==null)prev=auto+(x.baba.margem??300);
+    if(x.baba&&babaRes(s,m)&&r.prev==null)prev=auto+margemBaba(x,m);
     const atual=r.na?0:r.atual??auto,pags=r.pags||[],pago=soma(pags,q=>q.v),pend=r.quitado||r.na?0:Math.max(0,atual-pago);
     out.push({id:x.id,nome:x.nome,cat:x.cat,tipo:x.tipo,dia:x.dia,forma:x.forma||'Conta',fatura:x.fatura||null,k:o.k,n:o.n,prev,atual,manual:r.atual!=null,vinc,pags,pago,pend,obs:r.obs||'',
       status:r.na?'N/A':pend<EPS&&(pago>0||atual<EPS||r.quitado)?'Pago':pago>0?'Parcial':m+'-'+p2(x.dia||28)<isoHoje()?'Vencido':'Pendente'});
@@ -1295,7 +1297,7 @@ ${simCartoes(at)}
   <div class="tb sec"><table><thead><tr><th>Mês</th><th class="n">Sobra atual</th><th class="n">Sobra simulada</th><th class="n">Impacto no mês</th><th class="n">Saldo atual</th><th class="n">Saldo simulado</th></tr></thead><tbody>${A.map((r,i)=>{const b=B[i],d=b.sobra-r.sobra,c=v=>v<-EPS?'neg':'';return`<tr><td>${mc(r.m)}</td><td class="n ${c(r.sobra)}">${num(r.sobra)}</td><td class="n ${c(b.sobra)}">${num(b.sobra)}</td><td class="n ${d<-EPS?'neg':d>EPS?'pos':'mut'}">${Math.abs(d)<EPS?'—':num(d)}</td><td class="n ${c(r.fim)}">${num(r.fim)}</td><td class="n ${c(b.fim)}">${num(b.fim)}</td></tr>`}).join('')}</tbody></table></div>`;
 };
 
-const VERSAO='20/12 19h43'
+const VERSAO='20/12 20h01'
 const dataMenos=(d,n)=>{const x=new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10)-n));return x.toISOString().slice(0,10)};
 const pagoPor=x=>{const d=S.despesas.find(z=>z.id===x.id);if(!d)return'';if(d.fatura)return'fatura paga pela '+(S.contas.find(c=>c.id===contaDesp(d))||{nome:'conta'}).nome;const c=S.contas.find(z=>z.id===contaDesp(d));return (d.forma&&d.forma!=='Conta'?d.forma+' · ':'')+(c?c.nome:'conta')};;
 const limMax=c=>c.limMax!=null?+c.limMax:c.id==='inter'?8000:null;
@@ -1419,7 +1421,9 @@ async function editaDesp(id){
     ...(esp?[]:[{k:'forma',l:'Forma de pagamento',t:'select',v:x?.cartao?'c:'+x.cartao:x?.forma||'Conta',op:['Conta','Pix','Boleto','Débito automático','Dinheiro',...S.cartoes.map(c=>['c:'+c.id,'Cartão '+c.nome+' (entra na fatura)'])]},
     {k:'conta',l:'Sai de qual conta (quando não é cartão)',t:'select',v:x?.conta||contaDesp(x),op:S.contas.map(c=>[c.id,c.nome]),se:g=>!String(g('forma')).startsWith('c:')},
     {k:'vinc',l:'Vir do acerto da §F§',t:'select',w:1,v:x?.vinculo?.item||'',op:[['','Não, valor próprio'],...S.acerto.itens.map(i=>[i.id,'Usar o valor de '+i.nome])]},{k:'vate',l:'Vínculo válido até (opcional)',t:'month',v:x?.vinculo?.ate||'',se:g=>g('vinc')},
-    {k:'baba',l:'Valor vem do Controle BÁ / Jaja (total da babá, sem Uber): efetivo = total do mês; previsto = efetivo + margem',t:'check',v:!!x?.baba,w:1},{k:'bmar',l:'Margem no custo previsto (R$)',t:'money',v:x?.baba?.margem??300,se:g=>g('baba')}]),
+    {k:'baba',l:'Valor vem do Controle BÁ / Jaja (total da babá, sem Uber): efetivo = total do mês; previsto = efetivo + margem',t:'check',v:!!x?.baba,w:1},{k:'bmar',l:`Margem no custo previsto em ${mc(m)} (R$)`,t:'money',v:x?.baba?margemBaba(x,m):300,se:g=>g('baba'),aj:x?.baba?.margens?.length>1||Object.keys(x?.baba?.so||{}).length?'Hoje: '+[...(x.baba.margens||[]).map(h=>(h.de<'2001'?'início':mc(h.de))+' em diante: '+rs(h.v)),...Object.entries(x.baba.so||{}).map(([k,v])=>'só '+mc(k)+': '+rs(v))].join(' · '):''},
+    {k:'besc',l:'Aplicar a margem',t:'select',v:'de',op:[['de',`de ${mc(m)} em diante`],['so',`só em ${mc(m)}`],['per','em um período'],['tudo','em todos os meses']],se:g=>g('baba')},
+    {k:'bde',l:'Período: de',t:'month',v:m,se:g=>g('baba')&&g('besc')==='per'},{k:'bate',l:'até',t:'month',v:add(m,2),se:g=>g('baba')&&g('besc')==='per'}]),
     ...(x?.fatura?[{k:'conta',l:'A fatura é paga com o dinheiro de qual conta',t:'select',v:contaDesp(x),op:S.contas.map(c=>[c.id,c.nome]),w:1}]:[]),
     {k:'obs',l:'Observações',t:'area',v:x?.obs,w:1}]);
   { /* valor total ÷ parcelas = valor de cada parcela (e o contrário) */
@@ -1434,7 +1438,10 @@ async function editaDesp(id){
   if(o.tipo!=='Mensal'&&!o.ini)return aviso('Informe a competência inicial.');if(['Parcelada','Anual'].includes(o.tipo)&&!(o.n>0))return aviso('Informe o número de parcelas.');
   mut(x?`Despesa alterada: ${o.nome}`:`Despesa criada: ${o.nome}`,()=>{
     const d=x||{id:uid(),vals:[],ativo:true};Object.assign(d,{nome:o.nome,cat:o.cat,tipo:o.tipo,dia:o.dia,ini:o.ini||null,fim:o.fim||null,n:o.n||null,obs:o.obs});
-    if(!esp){const c=o.forma.startsWith('c:')?o.forma.slice(2):null;d.cartao=c;d.forma=c?'Cartão':o.forma;d.conta=c?null:o.conta||null;if(o.vinc)d.vinculo={item:o.vinc,ate:o.vate||null};else delete d.vinculo;if(o.baba)d.baba={margem:o.bmar??300};else delete d.baba}
+    if(!esp){const c=o.forma.startsWith('c:')?o.forma.slice(2):null;d.cartao=c;d.forma=c?'Cartão':o.forma;d.conta=c?null:o.conta||null;if(o.vinc)d.vinculo={item:o.vinc,ate:o.vate||null};else delete d.vinculo;if(o.baba){const B=d.baba||{},v=o.bmar??300;let L=B.margens&&B.margens.length?B.margens.slice():[{de:'2000-01',v:B.margem??300}],so={...(B.so||{})};
+      const mud=!x?.baba||Math.abs(v-margemBaba(x,m))>=EPS||['tudo','per'].includes(o.besc);
+      if(mud){if(o.besc==='tudo'){L=[{de:'2000-01',v}];so={}}else if(o.besc==='so')so[m]=v;else if(o.besc==='per'&&o.bde&&o.bate&&o.bate>=o.bde){const dps=add(o.bate,1),depois=vig(L,dps);L=[...L.filter(h=>h.de<o.bde),{de:o.bde,v},...L.filter(h=>h.de>o.bate)];if(!L.some(h=>h.de===dps))L.push({de:dps,v:depois});L.sort((a,b)=>a.de<b.de?-1:1);for(const k in so)if(k>=o.bde&&k<=o.bate)delete so[k]}else{L=setVig(L,m,v);for(const k in so)if(k>=m)delete so[k]}}
+      d.baba={margens:L,so}}else delete d.baba}
     if(!x?.calc){if(!x)d.vals=[{de:o.ini||m,v:o.v}];else if(Math.abs(o.v-vig(d.vals,m))>=EPS){if(o.esc==='tudo')d.vals=[{de:'2000-01',v:o.v}];else if(o.esc==='so')cel(m,'d',d.id).prev=o.v;else d.vals=setVig(d.vals,m,o.v)}}
     if(d.fatura){const c=S.cartoes.find(z=>z.id===d.fatura);if(c){c.teto=vig(d.vals,mesReal(S));c.vence=o.dia}}
     if(d.fatura&&o.conta)d.conta=o.conta;

@@ -42,6 +42,8 @@ function ultima(x){
 
 /* ---- CONTROLE BÁ / JAJA (mesmo site): total da babá por mês, sem Uber ---- */
 const babaRes=(s,m)=>{const r=s.babaApp&&s.babaApp.meses&&s.babaApp.meses[m];return r&&r.total!=null?r:null};
+/* margem do previsto da babá: por período (vigência) e por mês avulso */
+const margemBaba=(x,m)=>{const B=x.baba||{};if(B.so&&B.so[m]!=null)return +B.so[m];if(B.margens&&B.margens.length)return vig(B.margens,m);return B.margem??300};
 const babaItem=(s,i)=>s.despesas.some(d=>d.baba&&d.vinculo&&d.vinculo.item===i.id);
 /* ---- ACERTO JASMINE / ROBERTO ---- */
 const temV=o=>o&&o.v&&Object.keys(o.v).length;
@@ -214,7 +216,7 @@ function linhasD(s,m){
     if(x.fatura){const c=s.cartoes.find(q=>q.id===x.fatura);if(c){auto=c.modoFat==='calc'?fatura(s,c,m).total:Math.max(prev,soma(lancFatura(s,c,m),q=>q.v));vinc='Ligada à fatura do cartão'}}
     if(x.vinculo&&(!x.vinculo.ate||m<=x.vinculo.ate)&&(!x.vinculo.de||m>=x.vinculo.de)){const it=s.acerto.itens.find(i=>i.id===x.vinculo.item),v=it&&itemVale(it,m)?valItem(it,acertoVals(s,m).v,m,s):null;if(v!=null){auto=+v;vinc='Vem do acerto da §F§';if(x.baba&&babaRes(s,m)&&(acertoVals(s,m).v[it.id]==null))vinc='Vem do Controle BÁ / Jaja (pelo acerto)'}}
     else if(x.baba&&babaRes(s,m)){auto=babaRes(s,m).total;vinc='Vem do Controle BÁ / Jaja'}
-    if(x.baba&&babaRes(s,m)&&r.prev==null)prev=auto+(x.baba.margem??300);
+    if(x.baba&&babaRes(s,m)&&r.prev==null)prev=auto+margemBaba(x,m);
     const atual=r.na?0:r.atual??auto,pags=r.pags||[],pago=soma(pags,q=>q.v),pend=r.quitado||r.na?0:Math.max(0,atual-pago);
     out.push({id:x.id,nome:x.nome,cat:x.cat,tipo:x.tipo,dia:x.dia,forma:x.forma||'Conta',fatura:x.fatura||null,k:o.k,n:o.n,prev,atual,manual:r.atual!=null,vinc,pags,pago,pend,obs:r.obs||'',
       status:r.na?'N/A':pend<EPS&&(pago>0||atual<EPS||r.quitado)?'Pago':pago>0?'Parcial':m+'-'+p2(x.dia||28)<isoHoje()?'Vencido':'Pendente'});
