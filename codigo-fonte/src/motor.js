@@ -104,7 +104,7 @@ function imposto(s,m,campo){
 const off=c=>(+c.fecha||0)!==0&&c.vence>c.fecha?0:1;               /* meses entre o ciclo e o vencimento */
 const ciclo=(c,data)=>{const F=+c.fecha||0,m=data.slice(0,7);return F===0||+data.slice(8,10)<=F?m:add(m,1)};
 const diasMes=m=>new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();
-const fechaEm=(c,m)=>m+'-'+p2(+c.fecha||diasMes(m));
+const fechaEm=(c,m)=>m+'-'+p2(Math.min(+c.fecha||diasMes(m),diasMes(m)));
 const venceEm=(c,m)=>add(m,off(c))+'-'+p2(c.vence);
 /* dia em que a fatura é paga de verdade (pode ser antes do vencimento) */
 const pagaEm=(c,m)=>add(m,off(c)||1)+'-'+p2(Math.min(+c.paga||+c.vence||1,28));
