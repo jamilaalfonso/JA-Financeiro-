@@ -159,7 +159,7 @@ function cartao(s,c,m,ajuste=0,opt={}){
   const fr=cur?Math.min(1,semanasRest(m)/semanasMes(m)):1; /* mês em andamento: o que já passou está no limite usado do banco */
   const linhas=previsoesDo(s,c,m).map(p=>{const usado=usadoDe(p),prev=p.sobra?0:plano(p,m),prop=!p.sobra&&(p.modo==='semana'||(p.modo==='viagem'&&!(+p.c)))&&fr<1;return{...p,prev,usado,resta:p.sobra?0:Math.max(0,prop?Math.min(prev-usado,prev*fr):prev-usado),prop:prop?{f:fr,r:semanasRest(m),n:semanasMes(m)}:null,estouro:p.sobra?0:Math.max(0,usado-prev)}});
   const restaFixa=soma(linhas,l=>l.resta),folga=base-restaFixa,sb=linhas.filter(l=>l.sobra),sem=semanasRest(m);
-  const cx=cur&&!opt.semCaixa?caixaLivre(s):null;
+  const cx=cur&&!opt.semCaixa?caixaLivre(s,c):null;
   for(const l of sb){l.semanas=cur?sem:nSem(l,m);l.resta=Math.max(0,folga)/sb.length;if(cx!=null&&cx<l.resta*sb.length){l.resta=Math.max(0,cx)/sb.length;l.caixa=true}if(+l.max>0)l.resta=Math.min(l.resta,+l.max*l.semanas);l.prev=l.usado+l.resta;l.porSemana=l.resta/l.semanas;l.noTeto=+l.max>0&&l.porSemana>=+l.max-EPS}
   const resta=soma(linhas,l=>l.resta),parc=L.filter(x=>x.parc),usado=soma(linhas,l=>l.usado);
   /* limite que o banco deve mostrar depois de pagar a fatura anterior para a fatura deste mês não passar do teto */
@@ -277,10 +277,14 @@ function faturasAndamento(s,H,cs,base){
 const reservaDe=s=>s.config.reservaDe||'2027-01';
 function reservaMes(s,m,sobra){return m>=reservaDe(s)?Math.min(+s.config.reserva||0,Math.max(0,sobra)):0}
 let _cx=false;
-function caixaLivre(s){
+/* conta que paga cada cartão: a de mesmo nome (Conta Inter → Inter); a primeira conta paga as contas do mês e guarda a reserva */
+const contaDo=(s,c)=>s.contas.find(z=>norm(z.nome).replace(/^conta /,'')===norm(c.nome))||s.contas.find(z=>norm(z.nome).includes(norm(c.nome).split(' ')[0]))||s.contas[0];
+function caixaLivre(s,c){
   if(_cx)return null;_cx=true;try{
-  const H=mesReal(s),t=totais(s,H),at=atrasados(s,H),prev=soma(s.cartoes,c=>cartao(s,c,H,{semCaixa:true}).restaFixa);
-  return saldo(s).total-t.aPagar-at.vd-reservaMes(s,H,t.sobraAtual)-prev;
+  const H=mesReal(s),cc=contaDo(s,c),sd=saldo(s).det.find(x=>x.c===cc),pri=cc===s.contas[0];
+  const cs=s.cartoes.filter(k=>contaDo(s,k)===cc),prev=soma(cs,k=>cartao(s,k,H,{semCaixa:true}).restaFixa);
+  let v=(sd?sd.v:0)-prev;if(pri){const t=totais(s,H),at=atrasados(s,H);v-=t.aPagar+at.vd+reservaMes(s,H,t.sobraAtual)}
+  return v;
   }finally{_cx=false}
 }
 /* indicadores principais */
@@ -288,7 +292,7 @@ function quatro(s){
   const H=mesReal(s),t=totais(s,H),sd=saldo(s),at=atrasados(s,H),cs=s.cartoes.map(c=>cartao(s,c,mesCart(s))),res=reservaMes(s,H,t.sobraAtual);
   const falta=t.aPagar+at.vd,receber=t.aReceber+at.ve;
   return{H,t,sd,at,cs,res,hoje:sd.total,falta,receber,limPrev:soma(cs,c=>c.restaFixa),limFalta:soma(cs,c=>c.falta),limDisp:soma(cs,c=>c.base),comida:cs.find(c=>c.comida),
-    prevCart:soma(cs,c=>c.restaFixa),livreHoje:sd.total-falta-res-soma(cs,c=>c.restaFixa),livreProj:sd.total+receber-falta-res-soma(cs,c=>c.restaFixa),...faturasAndamento(s,H,cs,sd.total-falta-res)};
+    prevCart:soma(cs,c=>c.restaFixa),livreHoje:sd.total-falta-res-soma(cs,c=>c.restaFixa),porConta:s.contas.map(cc=>{const k=s.cartoes.filter(c=>contaDo(s,c)===cc),v=(sd.det.find(x=>x.c===cc)||{v:0}).v,pv=soma(cs.filter(x=>k.includes(x.c)),x=>x.restaFixa),pri=cc===s.contas[0];return{c:cc,saldo:v,prev:pv,livre:v-pv-(pri?falta+res:0)}}),livreProj:sd.total+receber-falta-res-soma(cs,c=>c.restaFixa),...faturasAndamento(s,H,cs,sd.total-falta-res)};
 }
 /* ---- SIMULAÇÃO: aplica efeitos numa cópia do estado ---- */
 function simular(s,sims){
