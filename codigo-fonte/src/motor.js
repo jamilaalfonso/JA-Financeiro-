@@ -335,7 +335,18 @@ function antecipar(s,x,de,q,desc,id){
 }
 
 /* ---- ATUALIZAÇÃO DE DADOS: cartões automáticos a partir de janeiro/2027 ---- */
-function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s);return a||b||c||d||e||f||g||h||i||j||k}
+function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s),l=migrar14(s);return a||b||c||d||e||f||g||h||i||j||k||l}
+/* v14: compra única lançada duas vezes no mesmo mês (mesmo valor, mesma primeira palavra): fica a que veio do lançamento do mês, a repetida vai para a lixeira */
+function migrar14(s){
+  if(s.v>=14)return false;
+  const pw=n=>norm(n).split(/[^a-z0-9]+/).find(w=>w.length>=4)||norm(n),G={};
+  for(const d of s.despesas){if(d.tipo!=='Única'||d.cartao||!d.ini)continue;const v=Math.round(vig(d.vals,d.ini)*100);if(v<100)continue;(G[d.ini+'|'+v+'|'+pw(d.nome)]??=[]).push(d)}
+  const rem=[];
+  for(const L of Object.values(G)){if(L.length<2)continue;const pg=d=>((s.meses[d.ini]||{}).d||{})[d.id]?.pags||[];
+    const fica=L.find(d=>pg(d).length&&pg(d).every(q=>!q.ts))||L[0];
+    for(const d of L)if(d!==fica){s.lixeira.unshift({ts:Date.now(),rot:'despesa repetida',nome:d.nome,tipo:'despesas',obj:d});s.despesas=s.despesas.filter(z=>z!==d);for(const m in s.meses)if(s.meses[m].d)delete s.meses[m].d[d.id];rem.push(d.nome)}}
+  s.v=14;s.log.unshift({ts:Date.now(),desc:rem.length?'Despesa repetida no mês foi para a lixeira: '+rem.join(', '):'Verificação de despesas repetidas'});return true;
+}
 /* v13: gasolina avulsa (vinda do Excel) passa a ser por semana, para contar só as semanas que faltam */
 function migrar13(s){
   if(s.v>=13)return false;

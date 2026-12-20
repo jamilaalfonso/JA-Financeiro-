@@ -414,7 +414,7 @@ addEventListener('unhandledrejection',e=>{console.error(e.reason);aviso('Algo n�
 (async()=>{
   await abrir();const seed=JSON.parse($('#seed').textContent),g=await kg('estado');
   S=g&&!(seed.foto&&seed.foto>(g.savedAt||0))?g:seed;desfazer=S===g?(await kg('desfazer')||[]):[];
-  {const vv=lsg('ja-ver');if(vv!==VERSAO){lss('ja-ver',VERSAO);if(vv)setTimeout(()=>aviso('Aplicativo atualizado: versão '+VERSAO),800)}}const novo=S===seed;delete S.foto;const antes=JSON.stringify(S);if(migrar(S)&&!novo)desfazer.push({desc:'Atualização do aplicativo',s:antes.replace(/"v":\d+/,'"v":13')});await kp('estado',S);
+  {const vv=lsg('ja-ver');if(vv!==VERSAO){lss('ja-ver',VERSAO);if(vv)setTimeout(()=>aviso('Aplicativo atualizado: versão '+VERSAO),800)}}const novo=S===seed;delete S.foto;const antes=JSON.stringify(S);if(migrar(S)&&!novo)desfazer.push({desc:'Atualização do aplicativo',s:antes.replace(/"v":\d+/,'"v":14')});await kp('estado',S);
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
   ui.m=mesReal(S);if(!S.cartoes.length)ui.cart=null;const h=db&&await kg('pasta');if(h&&h.queryPermission){ui.pasta=h.name;ui.pastaOk=await h.queryPermission({mode:'readwrite'})==='granted'}
   render();rodape();
