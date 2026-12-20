@@ -292,7 +292,7 @@ function quatro(s){
   const H=mesReal(s),t=totais(s,H),sd=saldo(s),at=atrasados(s,H),cs=s.cartoes.map(c=>cartao(s,c,mesCart(s))),res=reservaMes(s,H,t.sobraAtual);
   const falta=t.aPagar+at.vd,receber=t.aReceber+at.ve;
   return{H,t,sd,at,cs,res,hoje:sd.total,falta,receber,limPrev:soma(cs,c=>c.restaFixa),limFalta:soma(cs,c=>c.falta),limDisp:soma(cs,c=>c.base),comida:cs.find(c=>c.comida),
-    prevCart:soma(cs,c=>c.restaFixa),livreHoje:sd.total-falta-res-soma(cs,c=>c.restaFixa),porConta:s.contas.map(cc=>{const k=s.cartoes.filter(c=>contaDo(s,c)===cc),v=(sd.det.find(x=>x.c===cc)||{v:0}).v,pv=soma(cs.filter(x=>k.includes(x.c)),x=>x.restaFixa),pri=cc===s.contas[0];return{c:cc,saldo:v,prev:pv,livre:v-pv-(pri?falta+res:0)}}),livreProj:sd.total+receber-falta-res-soma(cs,c=>c.restaFixa),...faturasAndamento(s,H,cs,sd.total-falta-res)};
+    prevCart:soma(cs,c=>c.restaFixa),livreHoje:sd.total-falta-res-soma(cs,c=>c.restaFixa),porConta:s.contas.map(cc=>{const k=s.cartoes.filter(c=>contaDo(s,c)===cc),v=(sd.det.find(x=>x.c===cc)||{v:0}).v,pv=soma(cs.filter(x=>k.includes(x.c)),x=>x.resta),al=soma(cs.filter(x=>k.includes(x.c)),x=>x.comida&&x.comida.caixa?x.comida.resta:0),pri=cc===s.contas[0];return{c:cc,saldo:v,prev:pv,alim:al,livre:v-pv-(pri?falta+res:0)}}),livreProj:sd.total+receber-falta-res-soma(cs,c=>c.restaFixa),...faturasAndamento(s,H,cs,sd.total-falta-res)};
 }
 /* ---- SIMULAÇÃO: aplica efeitos numa cópia do estado ---- */
 function simular(s,sims){
