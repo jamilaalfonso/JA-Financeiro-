@@ -339,7 +339,13 @@ function antecipar(s,x,de,q,desc,id){
 }
 
 /* ---- ATUALIZAÇÃO DE DADOS: cartões automáticos a partir de janeiro/2027 ---- */
-function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s),l=migrar14(s),n=migrar15(s);return a||b||c||d||e||f||g||h||i||j||k||l||n}
+function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s),l=migrar14(s),n=migrar15(s),o=migrar16(s);return a||b||c||d||e||f||g||h||i||j||k||l||n||o}
+/* v16: alimentação volta ao máximo por semana (R$ 200) nos meses em que estava "sem limite" */
+function migrar16(s){
+  if(s.v>=16)return false;const ms=[];
+  for(const p of s.previsoes)if(norm(p.nome).startsWith('alimenta')){if(!(+p.max>0))p.max=200;if(p.aj)for(const m in p.aj)if(p.aj[m].max!=null&&!(+p.aj[m].max>0)){delete p.aj[m].max;ms.push(m);if(!Object.keys(p.aj[m]).length)delete p.aj[m]}}
+  s.v=16;s.log.unshift({ts:Date.now(),desc:'Alimentação com máximo de R$ 200 por semana; o que passar fica livre'+(ms.length?' ('+[...new Set(ms)].map(mc).join(', ')+')':'')});return true;
+}
 /* v15: valor digitado na fatura (mês ainda não pago) passa a ser o teto do cartão daquele mês de compras */
 function migrar15(s){
   if(s.v>=15)return false;const H=mesReal(s),mv=[];
