@@ -427,7 +427,6 @@ async function aplicaMes(F){
   const ok=await confirma('Lançar '+mc(m),`Este arquivo lança ${F.d.length} despesas e ${F.e.length} entradas de ${mc(m)}, como pagas e recebidas. O que você já tem não é apagado. Dá para desfazer logo depois.`,'Lançar');if(!ok)return;
   const rel={novas:[],cartao:[]};
   mut('Lançamentos de '+mc(m),()=>{
-    if(!S.config.inicioCartao)S.config.inicioCartao=S.config.inicio>'2027-01'?S.config.inicio:'2027-01';
     if(m<S.config.inicio)S.config.inicio=m;
     const dt_=(dia)=>m+'-'+p2(Math.min(28,+dia||1));
     for(const r of F.d){

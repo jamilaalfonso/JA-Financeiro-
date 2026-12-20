@@ -503,7 +503,7 @@ const p2=n=>String(n).padStart(2,'0');
 const isoHoje=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
 const mesReal=s=>{const h=isoHoje().slice(0,7);return h<s.config.inicio?s.config.inicio:h};
 /* cartões começam em jan/27 mesmo quando o controle começa antes (dezembro entra só no caixa) */
-const cartIni=s=>{const a=s.config.inicioCartao||'2027-01',b=s.config.inicio;return a>b?a:b};
+const cartIni=s=>s.config.inicio;
 const mesCart=s=>{const h=isoHoje().slice(0,7),c=cartIni(s);return h<c?c:h};
 const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 const EPS=.005;
@@ -1170,7 +1170,7 @@ ${simCartoes(at)}
   <div class="tb sec"><table><thead><tr><th>Mês</th><th class="n">Sobra atual</th><th class="n">Sobra simulada</th><th class="n">Impacto no mês</th><th class="n">Saldo atual</th><th class="n">Saldo simulado</th></tr></thead><tbody>${A.map((r,i)=>{const b=B[i],d=b.sobra-r.sobra,c=v=>v<-EPS?'neg':'';return`<tr><td>${mc(r.m)}</td><td class="n ${c(r.sobra)}">${num(r.sobra)}</td><td class="n ${c(b.sobra)}">${num(b.sobra)}</td><td class="n ${d<-EPS?'neg':d>EPS?'pos':'mut'}">${Math.abs(d)<EPS?'—':num(d)}</td><td class="n ${c(r.fim)}">${num(r.fim)}</td><td class="n ${c(b.fim)}">${num(b.fim)}</td></tr>`}).join('')}</tbody></table></div>`;
 };
 
-const VERSAO='20/12 12h40';
+const VERSAO='20/12 13h00';
 const limMax=c=>c.limMax!=null?+c.limMax:c.id==='inter'?8000:null;
 /* efeito das simulações de compra no cartão: fatura, limite livre e alimentação mês a mês */
 function simCartoes(at){
@@ -1683,7 +1683,6 @@ async function aplicaMes(F){
   const ok=await confirma('Lançar '+mc(m),`Este arquivo lança ${F.d.length} despesas e ${F.e.length} entradas de ${mc(m)}, como pagas e recebidas. O que você já tem não é apagado. Dá para desfazer logo depois.`,'Lançar');if(!ok)return;
   const rel={novas:[],cartao:[]};
   mut('Lançamentos de '+mc(m),()=>{
-    if(!S.config.inicioCartao)S.config.inicioCartao=S.config.inicio>'2027-01'?S.config.inicio:'2027-01';
     if(m<S.config.inicio)S.config.inicio=m;
     const dt_=(dia)=>m+'-'+p2(Math.min(28,+dia||1));
     for(const r of F.d){

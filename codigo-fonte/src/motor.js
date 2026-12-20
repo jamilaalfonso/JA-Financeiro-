@@ -7,7 +7,7 @@ const p2=n=>String(n).padStart(2,'0');
 const isoHoje=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
 const mesReal=s=>{const h=isoHoje().slice(0,7);return h<s.config.inicio?s.config.inicio:h};
 /* cartões começam em jan/27 mesmo quando o controle começa antes (dezembro entra só no caixa) */
-const cartIni=s=>{const a=s.config.inicioCartao||'2027-01',b=s.config.inicio;return a>b?a:b};
+const cartIni=s=>s.config.inicio;
 const mesCart=s=>{const h=isoHoje().slice(0,7),c=cartIni(s);return h<c?c:h};
 const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 const EPS=.005;
