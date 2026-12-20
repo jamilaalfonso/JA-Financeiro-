@@ -996,13 +996,14 @@ const bt=(t,a,x='',c='')=>`<button class="bt ${c}" data-a="${a}" ${x}>${t}</butt
 const minMes=()=>S.config.inicio;
 const selMes=(m=ui.m)=>`<div class="mes"><button class="ic" data-a="mes" data-v="${add(m,-1)}" aria-label="Mês anterior">‹</button><input type="month" data-c="mes" value="${m}" min="${minMes()}" aria-label="Competência"><button class="ic" data-a="mes" data-v="${add(m,1)}" aria-label="Próximo mês">›</button></div>`;
 const topo=(t,sub,d='')=>`<div class="topo"><div class="lin"><button class="bt mob" data-a="menu" aria-label="Abrir menu">${IC.men.replace('<svg','<svg width="20" height="20"')}</button><div><h1>${t}</h1>${sub?`<p>${sub}</p>`:''}</div></div><div class="lin">${d}</div></div>`;
-const kpi=(r,v,s,a,c='',ic='',txt)=>`<button class="kp" data-a="ver" data-v="${a}"><div class="r">${ic}<span>${r}</span></div><div class="v ${c}">${txt??rs(v)}</div>${s?`<div class="s">${s}</div>`:''}</button>`;
+const kpi=(r,v,s,a,c='',ic='',txt)=>`<${a?'button':'div'} class="kp" ${a?`data-a="ver" data-v="${a}"`:''}><div class="r">${ic}<span>${r}</span></div><div class="v ${c}">${txt??rs(v)}</div>${s?`<div class="s">${s}</div>`:''}</${a?'button':'div'}>`;
 const inp=(k,c,v,al,x='')=>`<input class="c ${x}" data-k="${k}" data-c="${c}" inputmode="decimal" value="${num(v)}" aria-label="${esc(al)}">`;
 const barra=(p,c='')=>`<div class="br"><i class="${c}" style="width:${Math.max(0,Math.min(100,p*100))}%"></i></div>`;
 const fech=m=>!!(S.meses[m]&&S.meses[m].fechado);
 
 const T={};
 T.inicio=()=>{
+  if(ui.mi&&ui.mi!==mesReal(S)&&ui.mi>=S.config.inicio)return inicioMes(ui.mi);ui.mi=null;
   const q=quatro(S),H=q.H,P=projecao(S,12),neg=P.find(r=>r.fim<0),prox=[];
   for(const x of[...q.at.d,...q.t.d.map(x=>({...x,m:H}))])if(x.pend>EPS)prox.push({...x,q:'d',data:x.m+'-'+p2(x.dia||28)});
   for(const x of[...q.at.e,...q.t.e.map(x=>({...x,m:H}))])if(x.pend>EPS)prox.push({...x,q:'e',data:x.m+'-'+p2(x.dia||28)});
@@ -1011,7 +1012,7 @@ T.inicio=()=>{
   for(const c of S.contas)if(c.saldo==null)pen.push(`Informe o saldo da <b>${esc(c.nome)}</b>: por enquanto ela conta como zero. ${bt('Informar','saldo',`data-v="${c.id}"`,'s')}`);
   if(window.showDirectoryPicker&&!ui.pasta&&!(syncOk()&&lsg('ja-conta')))pen.push(`Escolha uma vez a pasta das cópias de segurança e o aplicativo passa a salvar nela sozinho. ${bt('Escolher pasta','pasta','','s')}`);else if(ui.pasta&&!ui.pastaOk)pen.push(`Para salvar a cópia na pasta <b>${esc(ui.pasta)}</b>, permita o acesso. ${bt('Permitir','pastaok','','s')}`);
   const venc=prox.filter(x=>x.data<isoHoje());if(venc.length)pen.push(`${venc.length} lançamento(s) com data já passada sem baixa. ${bt('Dar baixa nos que já aconteceram','baixa','','s')}`);
-  return topo(NM().U?'Olá, §U§':'Olá',`${ml(H)} · hoje é ${dt(isoHoje())}`,bt('Novo gasto no cartão','compra','','p')+bt('Salvar cópia de segurança','backup','','v'))+
+  return topo(NM().U?'Olá, §U§':'Olá',`${navIni(H)} · hoje é ${dt(isoHoje())}`,bt('Novo gasto no cartão','compra','','p')+bt('Salvar cópia de segurança','backup','','v'))+
   pen.map(p=>`<div class="av"><span>${p}</span></div>`).join('')+
   `<div class="g4">${kpi('Quanto tenho hoje',q.hoje,S.contas.map(c=>esc(c.nome.replace('Conta ',''))+' '+(c.saldo==null?'a informar':rs(q.sd.det.find(z=>z.c.id===c.id).v))).join(' · '),'saldo',q.hoje<0?'neg':'',IC.din)}
   ${kpi('Quanto tenho livre para gastar',Math.max(0,q.livreHoje),`projeção do que sobra no mês: <b class="${q.livreProj<0?'neg':'pos'}">${rs(q.livreProj)}</b>`,'livre',q.livreHoje>0?'pos':'',IC.liv)}
@@ -1022,6 +1023,21 @@ T.inicio=()=>{
   <div class="card"><h2>Saldo acumulado nos próximos 12 meses</h2><div style="margin-top:10px">${grafico(P.map(r=>mc(r.m)),[{n:'Sobra do mês',t:'b',c:'#b98f3a',d:P.map(r=>r.sobra)},{n:'Saldo acumulado',c:'var(--verde)',d:P.map(r=>r.fim)}],400,600)}</div></div></div>
   <div class="sec"><h2>Limite dos cartões</h2><div class="g2">${q.cs.map(cardResumo).join('')}</div></div>`;
 };
+const navIni=m=>`<span class="lin" style="display:inline-flex;gap:4px;vertical-align:middle"><button class="ic" style="font-size:22px;padding:0 10px" data-a="imes" data-v="-1" aria-label="Mês anterior" ${m<=S.config.inicio?'disabled':''}>‹</button><b style="font-weight:600">${ml(m)}</b><button class="ic" style="font-size:22px;padding:0 10px" data-a="imes" data-v="1" aria-label="Próximo mês">›</button></span>`;
+/* início olhando outro mês: projeção (meses à frente) ou o que aconteceu (meses passados) */
+function inicioMes(m){
+  const H=mesReal(S),fut=m>H,t=totais(S,m),P=projecao(S,Math.max(12,mi(m)-mi(H)+1)),r=P.find(x=>x.m===m),Pg=P.slice(0,12),eA=t.custo+t.sobraAtual,sob=fut&&r?r.sobra:t.sobraAtual;
+  const cs=m>=cartIni(S)?S.cartoes.map(c=>cartao(S,c,m)):[];
+  const L=[...t.d.map(x=>({...x,q:'d'})),...t.e.map(x=>({...x,q:'e'}))].filter(x=>x.atual>EPS).sort((a,b)=>(a.dia||28)-(b.dia||28));
+  return topo(NM().U?'Olá, §U§':'Olá',`${navIni(m)} · ${fut?'projeção':'mês que passou'} ${bt('Voltar para hoje','imes','data-v="0"','s')}`,bt('Novo gasto no cartão','compra','','p')+bt('Salvar cópia de segurança','backup','','v'))+
+  `<div class="g4">${fut&&r?kpi('Saldo previsto no início do mês',r.ini,'se tudo acontecer como cadastrado','',r.ini<0?'neg':'',IC.din):kpi('Recebido no mês',t.recebido,`pago ${rs(t.pago)}`,'',''  ,IC.din)}
+  ${kpi(fut?'Sobra prevista do mês':'Sobra do mês',sob,fut&&r?`saldo no fim do mês: <b class="${r.fim<0?'neg':'pos'}">${rs(r.fim)}</b>`:'entradas − custos do mês','',sob<0?'neg':'pos',IC.liv)}
+  ${kpi('Entradas e custos do mês',0,'','','',IC.cal,`<div class="kc"><div><span class="kn">Entradas previstas</span><b class="pos">${rs(eA)}</b><span class="ks">recebido ${rs(t.recebido)}</span></div><div><span class="kn">Custos previstos</span><b>${rs(t.custo)}</b><span class="ks">efetivos (pagos) ${rs(t.pago)}</span></div></div>`)}
+  ${cs.length?kpi('Limite para passar o mês',0,'','','',IC.car,`<div class="kc">${cs.map(k=>{const pa=k.total-k.teto;return`<div><span class="kn">${esc(k.c.nome)}</span><b class="${pa>EPS?'neg':''}">${rs(k.total)}</b><span class="ks ${pa>EPS?'neg':''}">${pa>EPS?`passa ${rs(pa)} do teto`:`sobram ${rs(-pa)} do teto`}</span></div>`}).join('')}</div>`):kpi('Limite para passar o mês',0,'Os cartões começam em '+mc(cartIni(S))+'.','','',IC.car,'—')}</div>
+  <div class="g2 sec"><div class="card"><h2>Vencimentos e recebimentos de ${ml(m)}</h2>${L.length?`<div style="overflow-x:auto"><table style="margin-top:8px"><tbody>${L.map(x=>`<tr><td class="mut">${p2(x.dia||28)}/${m.slice(5,7)}</td><td>${esc(x.nome)}</td><td class="n ${x.q==='e'?'pos':''}">${x.q==='e'?'+':'−'} ${rs(x.atual)}</td><td class="mut pq">${x.pend<EPS?(x.q==='e'?'recebido':'pago'):''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="vz">Nada neste mês.</p>'}</div>
+  <div class="card"><h2>Saldo acumulado nos próximos 12 meses</h2><div style="margin-top:10px">${grafico(Pg.map(r=>mc(r.m)),[{n:'Sobra do mês',t:'b',c:'#b98f3a',d:Pg.map(r=>r.sobra)},{n:'Saldo acumulado',c:'var(--verde)',d:Pg.map(r=>r.fim)}],400,600)}</div></div></div>
+  ${cs.length?`<div class="sec"><h2>Limite dos cartões</h2><div class="g2">${cs.map(cardResumo).join('')}</div></div>`:''}`;
+}
 const cardResumo=k=>`<div class="card"><div class="lin entre"><h3>${esc(k.c.nome)}</h3>${bt('Abrir','ir','data-v="cartoes"','s')}</div><p class="mut pq">Fecha ${dt(fechaEm(k.c,k.m)).slice(0,5)} e vence ${dt(venceEm(k.c,k.m)).slice(0,5)}</p><div class="mem"><div><span>Pode gastar até o fechamento</span><span>${rs(k.base)}</span></div><div><span>Gastos ainda previstos</span><span>${rs(k.restaFixa)}</span></div>${k.lim!=null&&k.lim>k.teto?`<div><span>Limite para deixar no banco</span><span>${rs(k.limIdeal)}${k.reduzir>EPS?` (reduzir ${rs(k.reduzir)})`:''}</span></div>`:''}<div class="t ${k.falta>EPS?'neg':'pos'}"><span>${k.falta>EPS?'Limite adicional necessário':k.comida?`Alimentação, ${rs(k.comida.porSemana)} por semana`:'Limite realmente livre'}</span><span>${rs(k.falta>EPS?k.falta:k.comida?k.comida.resta:k.livre)}</span></div></div></div>`;
 
 /* quanto recebo × quanto custa, mês a mês a partir do início do controle */
@@ -1154,7 +1170,7 @@ ${simCartoes(at)}
   <div class="tb sec"><table><thead><tr><th>Mês</th><th class="n">Sobra atual</th><th class="n">Sobra simulada</th><th class="n">Impacto no mês</th><th class="n">Saldo atual</th><th class="n">Saldo simulado</th></tr></thead><tbody>${A.map((r,i)=>{const b=B[i],d=b.sobra-r.sobra,c=v=>v<-EPS?'neg':'';return`<tr><td>${mc(r.m)}</td><td class="n ${c(r.sobra)}">${num(r.sobra)}</td><td class="n ${c(b.sobra)}">${num(b.sobra)}</td><td class="n ${d<-EPS?'neg':d>EPS?'pos':'mut'}">${Math.abs(d)<EPS?'—':num(d)}</td><td class="n ${c(r.fim)}">${num(r.fim)}</td><td class="n ${c(b.fim)}">${num(b.fim)}</td></tr>`}).join('')}</tbody></table></div>`;
 };
 
-const VERSAO='20/12 12h20';
+const VERSAO='20/12 12h40';
 const limMax=c=>c.limMax!=null?+c.limMax:c.id==='inter'?8000:null;
 /* efeito das simulações de compra no cartão: fatura, limite livre e alimentação mês a mês */
 function simCartoes(at){
@@ -1498,6 +1514,7 @@ const A={
     mut('Cartão configurado: '+o.nome,()=>{Object.assign(c,o,{temp:o.temp||0});const d=S.despesas.find(x=>x.fatura===c.id);if(d){d.dia=o.vence;if(Math.abs(vig(d.vals,ui.m)-o.teto)>=EPS)d.vals=setVig(d.vals,ui.m,o.teto)}})},
   async cnovo(){const o=await form('Novo cartão',[{k:'nome',l:'Nome',ob:1},{k:'limite',l:'Limite total',t:'money'},{k:'disp',l:'Limite disponível agora',t:'money',ob:1},{k:'teto',l:'Teto planejado por fatura',t:'money',ob:1},{k:'fecha',l:'Dia de fechamento (0 = último dia)',t:'number',v:0},{k:'vence',l:'Dia de vencimento',t:'number',v:10,ob:1}]);if(o)mut('Cartão criado: '+o.nome,()=>{const id=uid();S.cartoes.push({id,nome:o.nome,limite:o.limite,temp:0,disp:o.disp,dispData:isoHoje(),dispTs:Date.now(),fecha:o.fecha||0,vence:o.vence,teto:o.teto,modoFat:'teto'});S.despesas.push({id:uid(),cat:'Cartões',nome:'Fatura '+o.nome,tipo:'Mensal',vals:[{de:ui.m,v:o.teto}],ini:add(mesReal(S),1),dia:o.vence,ativo:true,forma:'Conta',fatura:id,obs:''})})},
   snova:v=>novaSim(v),smais:v=>novaSim(null,v),sdel:v=>{const x=S.simulacoes.find(z=>z.id===v);mut('Simulação excluída: '+x.nome,()=>{lixo('simulação',x.nome,'simulacoes',x);S.simulacoes=S.simulacoes.filter(z=>z!==x)})},
+  imes:v=>{const H=mesReal(S),c=ui.mi||H;ui.mi=+v===0?null:add(c,+v);if(ui.mi&&ui.mi<S.config.inicio)ui.mi=S.config.inicio;if(ui.mi)ui.m=ui.mi;else ui.m=H;render();scrollTo(0,0)},
   sver:v=>{fgav();entraSim(v)},ssai:()=>{const v=ui.tela;saiSim();ui.tela='simulador';render()},
   sedit:v=>editaSim(v),sefe:v=>{const[s,i]=v.split('|');editaEf(s,+i)},
   sefdel:v=>{const[s,i]=v.split('|'),x=S.simulacoes.find(z=>z.id===s);mut('Efeito removido de '+x.nome,()=>{x.ef.splice(+i,1)});editaSim(s)},
