@@ -10,7 +10,10 @@ const JSONB=()=>new Blob([JSON.stringify({app:'JA',versao:1,exportado:new Date()
 function dataMov(m,dia,conta){const c=S.contas.find(x=>x.id===conta)||S.contas[0],v=m+'-'+p2(Math.min(dia||28,28)),h=isoHoje();return c&&v<(c.data||'')?v:h}
 function destino(q,m,id){if(q==='d'){const r=cel(m,'d',id);return r.pags??=[]}if(id==='acerto'){const a=S.acerto.meses[m]??={v:{}};return a.recs??=[]}const r=cel(m,'e',id);return r.recs??=[]}
 const linha=(q,m,id)=>(q==='d'?linhasD:linhasE)(S,m).find(x=>x.id===id);
-function quitar(q,m,id){const x=linha(q,m,id);if(!x||!aberto(m))return;const dt_=dataMov(m,x.dia),c=S.contas[0],conta=c&&dt_>=(c.data||'');
+/* conta de onde sai (ou onde entra) cada lançamento */
+function contaDesp(d){if(!d)return S.contas[0]?.id;if(d.conta&&S.contas.some(c=>c.id===d.conta))return d.conta;if(d.fatura){const k=S.cartoes.find(z=>z.id===d.fatura);if(k)return contaDo(S,k)?.id}return S.contas[0]?.id}
+const contaLanc=(q,id)=>{if(id==='acerto')return S.contas[0]?.id;const x=q==='d'?D(id):E_(id);return q==='d'?contaDesp(x):(x?.conta||S.contas[0]?.id)};
+function quitar(q,m,id){const x=linha(q,m,id);if(!x||!aberto(m))return;const dt_=dataMov(m,x.dia),c=S.contas.find(z=>z.id===contaLanc(q,id))||S.contas[0],conta=c&&dt_>=(c.data||'');
   mut(`${q==='d'?'Pago':'Recebido'}: ${x.nome} (${mc(m)}), ${rs(x.pend)}${conta?'':'. Data anterior ao saldo informado, por isso o saldo não muda'}`,()=>{destino(q,m,id).push({v:x.pend,data:dt_,ts:Date.now(),conta:c&&c.id})})}
 function setPago(q,m,id,v){const x=linha(q,m,id),at=q==='d'?x.pago:x.rec;if(Math.abs(v-at)<EPS)return render();const L=()=>destino(q,m,id);
   mut(`${x.nome} (${mc(m)}): ${q==='d'?'pago':'recebido'} ${rs(v)}`,()=>{const l=L();if(v>at)l.push({v:v-at,data:dataMov(m,x.dia),ts:Date.now(),conta:S.contas[0]&&S.contas[0].id});else{l.length=0;if(v>0)l.push({v,data:dataMov(m,x.dia),ts:Date.now(),conta:S.contas[0]&&S.contas[0].id})}})}
@@ -31,7 +34,9 @@ async function editaDesp(id){
     {k:'n',l:'Número de parcelas',t:'number',v:x?.n,se:g=>['Parcelada','Anual'].includes(g('tipo'))},
     {k:'fim',l:'Competência final (opcional)',t:'month',v:x?.fim||'',se:g=>['Mensal','Anual'].includes(g('tipo'))},
     ...(esp?[]:[{k:'forma',l:'Forma de pagamento',t:'select',v:x?.cartao?'c:'+x.cartao:x?.forma||'Conta',op:['Conta','Pix','Boleto','Débito automático','Dinheiro',...S.cartoes.map(c=>['c:'+c.id,'Cartão '+c.nome+' (entra na fatura)'])]},
+    {k:'conta',l:'Sai de qual conta (quando não é cartão)',t:'select',v:x?.conta||contaDesp(x),op:S.contas.map(c=>[c.id,c.nome]),se:g=>!String(g('forma')).startsWith('c:')},
     {k:'vinc',l:'Vir do acerto da §F§',t:'select',w:1,v:x?.vinculo?.item||'',op:[['','Não, valor próprio'],...S.acerto.itens.map(i=>[i.id,'Usar o valor de '+i.nome])]},{k:'vate',l:'Vínculo válido até (opcional)',t:'month',v:x?.vinculo?.ate||'',se:g=>g('vinc')}]),
+    ...(x?.fatura?[{k:'conta',l:'A fatura é paga com o dinheiro de qual conta',t:'select',v:contaDesp(x),op:S.contas.map(c=>[c.id,c.nome]),w:1}]:[]),
     {k:'obs',l:'Observações',t:'area',v:x?.obs,w:1}]);
   { /* valor total ÷ parcelas = valor de cada parcela (e o contrário) */
     const T=$('#f_tot'),V=$('#f_v'),N=$('#f_n'),G=$('#f_tipo');
@@ -45,18 +50,19 @@ async function editaDesp(id){
   if(o.tipo!=='Mensal'&&!o.ini)return aviso('Informe a competência inicial.');if(['Parcelada','Anual'].includes(o.tipo)&&!(o.n>0))return aviso('Informe o número de parcelas.');
   mut(x?`Despesa alterada: ${o.nome}`:`Despesa criada: ${o.nome}`,()=>{
     const d=x||{id:uid(),vals:[],ativo:true};Object.assign(d,{nome:o.nome,cat:o.cat,tipo:o.tipo,dia:o.dia,ini:o.ini||null,fim:o.fim||null,n:o.n||null,obs:o.obs});
-    if(!esp){const c=o.forma.startsWith('c:')?o.forma.slice(2):null;d.cartao=c;d.forma=c?'Cartão':o.forma;if(o.vinc)d.vinculo={item:o.vinc,ate:o.vate||null};else delete d.vinculo}
+    if(!esp){const c=o.forma.startsWith('c:')?o.forma.slice(2):null;d.cartao=c;d.forma=c?'Cartão':o.forma;d.conta=c?null:o.conta||null;if(o.vinc)d.vinculo={item:o.vinc,ate:o.vate||null};else delete d.vinculo}
     if(!x?.calc){if(!x)d.vals=[{de:o.ini||m,v:o.v}];else if(Math.abs(o.v-vig(d.vals,m))>=EPS){if(o.esc==='tudo')d.vals=[{de:'2000-01',v:o.v}];else if(o.esc==='so')cel(m,'d',d.id).prev=o.v;else d.vals=setVig(d.vals,m,o.v)}}
     if(d.fatura){const c=S.cartoes.find(z=>z.id===d.fatura);if(c){c.teto=vig(d.vals,mesReal(S));c.vence=o.dia}}
+    if(d.fatura&&o.conta)d.conta=o.conta;
     if(!x)S.despesas.push(d)});
 }
 async function editaEnt(id){
   const x=id?E_(id):null,m=ui.m;
   const o=await form(x?'Editar fonte de renda':'Nova fonte de renda',[{k:'nome',l:'Descrição',v:x?.nome,ob:1,w:1},{k:'tipo',l:'Tipo',t:'select',v:x?.tipo||'Mensal',op:['Mensal',['Parcelada','Por tempo determinado'],'Única']},{k:'v',l:'Valor previsto',t:'money',v:x?vig(x.vals,m):null,ob:1},
     ...(x?[{k:'esc',l:'Se o valor mudou, aplicar',t:'select',v:'de',op:[['de',`de ${mc(m)} em diante`],['so',`só em ${mc(m)}`],['tudo','em todos os meses']]}]:[]),
-    {k:'dia',l:'Dia do recebimento',t:'number',v:x?.dia??5,ob:1},{k:'ini',l:'Primeira competência',t:'month',v:x?.ini||m,ob:1},{k:'n',l:'Quantidade de meses',t:'number',v:x?.n,se:g=>g('tipo')==='Parcelada'},{k:'fim',l:'Encerra em (opcional)',t:'month',v:x?.fim||'',se:g=>g('tipo')==='Mensal'},{k:'trib',l:'É receita da PJ (entra no imposto)',t:'check',v:x?.trib,w:1},{k:'obs',l:'Observações',t:'area',v:x?.obs,w:1}]);
+    {k:'dia',l:'Dia do recebimento',t:'number',v:x?.dia??5,ob:1},{k:'conta',l:'Entra em qual conta',t:'select',v:x?.conta||S.contas[0]?.id,op:S.contas.map(c=>[c.id,c.nome])},{k:'ini',l:'Primeira competência',t:'month',v:x?.ini||m,ob:1},{k:'n',l:'Quantidade de meses',t:'number',v:x?.n,se:g=>g('tipo')==='Parcelada'},{k:'fim',l:'Encerra em (opcional)',t:'month',v:x?.fim||'',se:g=>g('tipo')==='Mensal'},{k:'trib',l:'É receita da PJ (entra no imposto)',t:'check',v:x?.trib,w:1},{k:'obs',l:'Observações',t:'area',v:x?.obs,w:1}]);
   if(!o)return;if(o.tipo==='Parcelada'&&!(o.n>0))return aviso('Informe a quantidade de meses.');
-  mut(x?`Receita alterada: ${o.nome}`:`Receita criada: ${o.nome}`,()=>{const d=x||{id:uid(),vals:[],ativo:true};Object.assign(d,{nome:o.nome,tipo:o.tipo,dia:o.dia,ini:o.ini,fim:o.fim||null,n:o.n||null,trib:o.trib,obs:o.obs});
+  mut(x?`Receita alterada: ${o.nome}`:`Receita criada: ${o.nome}`,()=>{const d=x||{id:uid(),vals:[],ativo:true};Object.assign(d,{nome:o.nome,tipo:o.tipo,dia:o.dia,ini:o.ini,fim:o.fim||null,n:o.n||null,trib:o.trib,obs:o.obs,conta:o.conta||null});
     if(!x)d.vals=[{de:o.ini,v:o.v}];else if(Math.abs(o.v-vig(d.vals,m))>=EPS){if(o.esc==='tudo')d.vals=[{de:'2000-01',v:o.v}];else if(o.esc==='so')cel(m,'e',d.id).prev=o.v;else d.vals=setVig(d.vals,m,o.v)}if(!x)S.entradas.push(d)});
 }
 function menuLanc(q,id){
@@ -208,7 +214,7 @@ const A={
   rdel:v=>{const[q,m,id,i]=v.split('|');if(!aberto(m))return;mut('Baixa removida ('+mc(m)+')',()=>{destino(q,m,id).splice(+i,1)});fgav()},
   dnova:()=>editaDesp(),enova:()=>editaEnt(),dmenu:v=>menuLanc('d',v),emenu:v=>menuLanc('e',v),
   medit:v=>{const[q,id]=v.split('|');fgav();q==='d'?editaDesp(id):editaEnt(id)},
-  async mpag(v){const[q,id]=v.split('|'),m=ui.m,x=linha(q,m,id);if(!aberto(m))return;fgav();const o=await form((q==='d'?'Pagamento: ':'Recebimento: ')+x.nome,[{k:'v',l:'Valor',t:'money',v:x.pend,ob:1},{k:'data',l:'Data',t:'date',v:isoHoje(),ob:1},{k:'conta',l:'Conta',t:'select',op:S.contas.map(c=>[c.id,c.nome])},{k:'quit',l:'Encerrar o mês mesmo se o valor for menor',t:'check',w:1}]);if(!o)return;
+  async mpag(v){const[q,id]=v.split('|'),m=ui.m,x=linha(q,m,id);if(!aberto(m))return;fgav();const o=await form((q==='d'?'Pagamento: ':'Recebimento: ')+x.nome,[{k:'v',l:'Valor',t:'money',v:x.pend,ob:1},{k:'data',l:'Data',t:'date',v:isoHoje(),ob:1},{k:'conta',l:'Conta',t:'select',v:contaLanc(q,id),op:S.contas.map(c=>[c.id,c.nome])},{k:'quit',l:'Encerrar o mês mesmo se o valor for menor',t:'check',w:1}]);if(!o)return;
     mut(`${q==='d'?'Pago':'Recebido'}: ${x.nome} (${mc(m)}), ${rs(o.v)}`,()=>{destino(q,m,id).push({v:o.v,data:o.data,ts:Date.now(),conta:o.conta});if(o.quit)(q==='d'?cel(m,'d',id):cel(m,'e',id)).quitado=true})},
   mna:v=>{const[q,id]=v.split('|'),m=ui.m;if(!aberto(m))return;fgav();mut('Aplicação no mês alterada: '+(D(id)||E_(id)).nome+' ('+mc(m)+')',()=>{const r=cel(m,q,id);r.na=!r.na})},
   mprev:v=>{const[q,id]=v.split('|'),m=ui.m;if(!aberto(m))return;fgav();mut('Valor previsto restabelecido: '+(D(id)||E_(id)).nome,()=>{const r=cel(m,q,id);delete r.atual;delete r.quitado})},
