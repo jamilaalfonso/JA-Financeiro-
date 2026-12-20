@@ -349,7 +349,19 @@ function antecipar(s,x,de,q,desc,id){
 }
 
 /* ---- ATUALIZAÇÃO DE DADOS: cartões automáticos a partir de janeiro/2027 ---- */
-function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s),l=migrar14(s),n=migrar15(s),o=migrar16(s),q=migrar17(s);return a||b||c||d||e||f||g||h||i||j||k||l||n||o||q}
+function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s),l=migrar14(s),n=migrar15(s),o=migrar16(s),q=migrar17(s),r=migrar18(s);return a||b||c||d||e||f||g||h||i||j||k||l||n||o||q||r}
+/* v18: FIES parcelado (229 parcelas desde mar/23: jan/27 é a 47ª, a última em mar/42, projeção a 3,40% a.a.) */
+function migrar18(s){
+  if(s.v>=18)return false;
+  const nm=d=>{const n=norm(d.nome);return /\bfies\b/.test(n)||n.includes('financiamento estud')};
+  let d=s.despesas.find(x=>!x.fatura&&nm(x));
+  if(!d)d=s.despesas.find(x=>!x.fatura&&!x.cartao&&x.tipo==='Mensal'&&Math.abs(vig(x.vals,'2027-01')-512.71)<.01);
+  const P={tipo:'Parcelada',ini:'2023-03',n:229,fim:null,adiadas:[],pular:[]};
+  if(d){const v=vig(d.vals,'2027-01')||512.71;Object.assign(d,P,{vals:[{de:'2023-03',v}]});if(!d.dia)d.dia=5}
+  else{if(!s.categorias.includes('Educação'))s.categorias.push('Educação');
+    s.despesas.push({id:'dfies',nome:'FIES',cat:'Educação',...P,vals:[{de:'2023-03',v:512.71}],dia:5,ativo:true,forma:'Boleto',obs:''})}
+  s.v=18;s.log.unshift({ts:Date.now(),desc:'FIES parcelado: R$ 512,71 em 229 parcelas (jan/27 é a 47ª, última em mar/42)'});return true;
+}
 /* v17: dia em que a fatura é paga (Inter no dia 5, quando entra a receita) */
 function migrar17(s){
   if(s.v>=17)return false;
