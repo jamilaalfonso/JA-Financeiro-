@@ -41,7 +41,13 @@ function ultima(x){
 }
 
 /* ---- CONTROLE BÁ / JAJA (mesmo site): total da babá por mês, sem Uber ---- */
-const babaRes=(s,m)=>{const r=s.babaApp&&s.babaApp.meses&&s.babaApp.meses[m];return r&&r.total!=null?r:null};
+let _bl=null,_blT=0;
+/* resumo mais novo: o que o Controle BÁ / Jaja deixou neste navegador ou o guardado nos dados (vindo do Drive) */
+function babaFonte(s){const n=Date.now();if(n-_blT>2000){_blT=n;try{_bl=typeof localStorage!=='undefined'?JSON.parse(localStorage.getItem('jaja-resumo')||'null'):null}catch(e){_bl=null}}
+  const a=s.babaApp&&s.babaApp.meses?s.babaApp:null,b=_bl&&_bl.meses?_bl:null;return !a?b:!b?a:(b.ts>a.ts?b:a)}
+const babaRes=(s,m)=>{const f=babaFonte(s),r=f&&f.meses[m];return r&&r.total!=null?r:null};
+/* do mês atual em diante o Controle BÁ / Jaja manda; meses que já passaram mantêm o que foi digitado */
+const babaManda=(s,m)=>m>=mesReal(s);
 /* margem do previsto da babá: por período (vigência) e por mês avulso */
 const margemBaba=(x,m)=>{const B=x.baba||{};if(B.so&&B.so[m]!=null)return +B.so[m];if(B.margens&&B.margens.length)return vig(B.margens,m);return B.margem??300};
 const babaItem=(s,i)=>s.despesas.some(d=>d.baba&&d.vinculo&&d.vinculo.item===i.id);
@@ -59,7 +65,7 @@ function acertoVals(s,m){
 const itemVale=(i,m)=>(!i.ini||m>=i.ini)&&(!i.fim||m<=i.fim);
 /* gastos de cartão marcados para entrar no acerto (ex.: deslocamentos no Mercado Pago) */
 function doCartao(s,i,m){let t=0,n=0;for(const c of s.cartoes)for(const l of cartao(s,c,m).linhas)if(l.acerto===i.id){t+=Math.max(l.prev,l.usado);n++}return n?t:null}
-const valItem=(i,v,m,s)=>v[i.id]!=null?+v[i.id]:(s&&babaItem(s,i)&&babaRes(s,m)?babaRes(s,m).total:null)??(s&&doCartao(s,i,m))??(i.vals?vig(i.vals,m):null);
+const valItem=(i,v,m,s)=>s&&babaItem(s,i)&&babaRes(s,m)&&(v[i.id]==null||babaManda(s,m))?babaRes(s,m).total:v[i.id]!=null?+v[i.id]:(s&&doCartao(s,i,m))??(i.vals?vig(i.vals,m):null);
 function acerto(s,m){
   const {v,de}=acertoVals(s,m),M=s.acerto.meses[m]||{};
   const itens=s.acerto.itens.filter(i=>itemVale(i,m)).map(i=>{const dc=v[i.id]==null?doCartao(s,i,m):null,valor=valItem(i,v,m,s)||0,so=M.p&&M.p[i.id]!=null,pct=so?M.p[i.id]:vig(i.pct,m);return{...i,valor,doCartao:dc!=null,desc:i.desc?vig(i.desc,m)||'':'',p:pct,soMes:so,parte:valor*pct/100}});
@@ -214,10 +220,10 @@ function linhasD(s,m){
     let prev=r.prev??(x.calc==='imposto'?imposto(s,m,'prev').total:cf?tetoDe(s,cf,add(m,-off(cf))):vig(x.vals,m)),auto=prev,vinc='';
     if(x.calc==='imposto'){auto=imposto(s,m,'atual').total;vinc='Calculado pela receita da PJ'}
     if(x.fatura){const c=s.cartoes.find(q=>q.id===x.fatura);if(c){auto=c.modoFat==='calc'?fatura(s,c,m).total:Math.max(prev,soma(lancFatura(s,c,m),q=>q.v));vinc='Ligada à fatura do cartão'}}
-    if(x.vinculo&&(!x.vinculo.ate||m<=x.vinculo.ate)&&(!x.vinculo.de||m>=x.vinculo.de)){const it=s.acerto.itens.find(i=>i.id===x.vinculo.item),v=it&&itemVale(it,m)?valItem(it,acertoVals(s,m).v,m,s):null;if(v!=null){auto=+v;vinc='Vem do acerto da §F§';if(x.baba&&babaRes(s,m)&&(acertoVals(s,m).v[it.id]==null))vinc='Vem do Controle BÁ / Jaja (pelo acerto)'}}
+    if(x.vinculo&&(!x.vinculo.ate||m<=x.vinculo.ate)&&(!x.vinculo.de||m>=x.vinculo.de)){const it=s.acerto.itens.find(i=>i.id===x.vinculo.item),v=it&&itemVale(it,m)?valItem(it,acertoVals(s,m).v,m,s):null;if(v!=null){auto=+v;vinc='Vem do acerto da §F§';if(x.baba&&babaRes(s,m)&&(acertoVals(s,m).v[it.id]==null||babaManda(s,m)))vinc='Vem do Controle BÁ / Jaja (pelo acerto)'}}
     else if(x.baba&&babaRes(s,m)){auto=babaRes(s,m).total;vinc='Vem do Controle BÁ / Jaja'}
-    if(x.baba&&babaRes(s,m)&&r.prev==null)prev=auto+margemBaba(x,m);
-    const atual=r.na?0:r.atual??auto,pags=r.pags||[],pago=soma(pags,q=>q.v),pend=r.quitado||r.na?0:Math.max(0,atual-pago);
+    const bm=x.baba&&babaRes(s,m)&&vinc.startsWith('Vem do Controle');if(bm&&(r.prev==null||babaManda(s,m)))prev=auto+margemBaba(x,m);
+    const atual=r.na?0:(bm&&babaManda(s,m)?auto:r.atual??auto),pags=r.pags||[],pago=soma(pags,q=>q.v),pend=r.quitado||r.na?0:Math.max(0,atual-pago);
     out.push({id:x.id,nome:x.nome,cat:x.cat,tipo:x.tipo,dia:x.dia,forma:x.forma||'Conta',fatura:x.fatura||null,k:o.k,n:o.n,prev,atual,manual:r.atual!=null,vinc,pags,pago,pend,obs:r.obs||'',
       status:r.na?'N/A':pend<EPS&&(pago>0||atual<EPS||r.quitado)?'Pago':pago>0?'Parcial':m+'-'+p2(x.dia||28)<isoHoje()?'Vencido':'Pendente'});
   }
