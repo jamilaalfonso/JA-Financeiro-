@@ -550,7 +550,7 @@ const babaRes=(s,m)=>{const f=babaFonte(s),r=f&&f.meses[m];return r&&r.total!=nu
 /* do mês atual em diante o Controle BÁ / Jaja manda; meses que já passaram mantêm o que foi digitado */
 const babaManda=(s,m)=>m>=mesReal(s);
 /* margem do previsto da babá: por período (vigência) e por mês avulso */
-const margemBaba=(x,m)=>{const B=x.baba||{};if(B.so&&B.so[m]!=null)return +B.so[m];if(B.margens&&B.margens.length)return vig(B.margens,m);return B.margem??300};
+const margemBaba=(x,m)=>{const B=x.baba||{};if(B.so&&B.so[m]!=null)return +B.so[m];if(B.margens&&B.margens.length)return vig(B.margens,m);return B.margem??150};
 const babaItem=(s,i)=>s.despesas.some(d=>d.baba&&d.vinculo&&d.vinculo.item===i.id);
 /* ---- ACERTO JASMINE / ROBERTO ---- */
 const temV=o=>o&&o.v&&Object.keys(o.v).length;
@@ -866,8 +866,11 @@ function antecipar(s,x,de,q,desc,id){
 /* despesa da babá passa a vir do Controle BÁ / Jaja (efetivo = total do mês; previsto = efetivo + R$ 300) — uma vez só */
 function migrarBaba(s){if(s.babaLink)return false;s.babaLink=Date.now();
   const d=s.despesas.find(x=>x.vinculo&&x.vinculo.item==='cuidadora')||s.despesas.find(x=>!x.fatura&&/\b(baba|cuidadora)\b/.test(norm(x.nome)));
-  if(!d||d.baba)return false;d.baba={margem:300};s.log.unshift({ts:Date.now(),desc:`${d.nome}: valor vem do Controle BÁ / Jaja (previsto = efetivo + R$ 300)`});return true}
-function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s),l=migrar14(s),n=migrar15(s),o=migrar16(s),q=migrar17(s),r=migrar18(s),z=migrarBaba(s);return a||b||c||d||e||f||g||h||i||j||k||l||n||o||q||r||z}
+  if(!d||d.baba)return false;d.baba={margem:150};s.log.unshift({ts:Date.now(),desc:`${d.nome}: valor vem do Controle BÁ / Jaja (previsto = efetivo + R$ 150)`});return true}
+/* pedido de 20/12/2026: margem da babá R$ 150 em todos os meses */
+function migrarMargem150(s){if(s.babaM150)return false;s.babaM150=Date.now();let n=0;for(const d of s.despesas)if(d.baba){d.baba={margens:[{de:'2000-01',v:150}],so:{}};n++}
+  if(n)s.log.unshift({ts:Date.now(),desc:'Margem do previsto da babá: R$ 150 em todos os meses'});return n>0}
+function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s),l=migrar14(s),n=migrar15(s),o=migrar16(s),q=migrar17(s),r=migrar18(s),z=migrarBaba(s),z2=migrarMargem150(s);return z2||a||b||c||d||e||f||g||h||i||j||k||l||n||o||q||r||z}
 /* v18: FIES parcelado (229 parcelas desde mar/23: jan/27 é a 47ª, a última em mar/42, projeção a 3,40% a.a.) */
 function migrar18(s){
   if(s.v>=18)return false;
@@ -1303,7 +1306,7 @@ ${simCartoes(at)}
   <div class="tb sec"><table><thead><tr><th>Mês</th><th class="n">Sobra atual</th><th class="n">Sobra simulada</th><th class="n">Impacto no mês</th><th class="n">Saldo atual</th><th class="n">Saldo simulado</th></tr></thead><tbody>${A.map((r,i)=>{const b=B[i],d=b.sobra-r.sobra,c=v=>v<-EPS?'neg':'';return`<tr><td>${mc(r.m)}</td><td class="n ${c(r.sobra)}">${num(r.sobra)}</td><td class="n ${c(b.sobra)}">${num(b.sobra)}</td><td class="n ${d<-EPS?'neg':d>EPS?'pos':'mut'}">${Math.abs(d)<EPS?'—':num(d)}</td><td class="n ${c(r.fim)}">${num(r.fim)}</td><td class="n ${c(b.fim)}">${num(b.fim)}</td></tr>`}).join('')}</tbody></table></div>`;
 };
 
-const VERSAO='20/12 20h31'
+const VERSAO='20/12 20h38'
 const dataMenos=(d,n)=>{const x=new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10)-n));return x.toISOString().slice(0,10)};
 const pagoPor=x=>{const d=S.despesas.find(z=>z.id===x.id);if(!d)return'';if(d.fatura)return'fatura paga pela '+(S.contas.find(c=>c.id===contaDesp(d))||{nome:'conta'}).nome;const c=S.contas.find(z=>z.id===contaDesp(d));return (d.forma&&d.forma!=='Conta'?d.forma+' · ':'')+(c?c.nome:'conta')};;
 const limMax=c=>c.limMax!=null?+c.limMax:c.id==='inter'?8000:null;
@@ -1428,7 +1431,7 @@ async function editaDesp(id){
     ...(esp?[]:[{k:'forma',l:'Forma de pagamento',t:'select',v:x?.cartao?'c:'+x.cartao:x?.forma||'Conta',op:['Conta','Pix','Boleto','Débito automático','Dinheiro',...S.cartoes.map(c=>['c:'+c.id,'Cartão '+c.nome+' (entra na fatura)'])]},
     {k:'conta',l:'Sai de qual conta (quando não é cartão)',t:'select',v:x?.conta||contaDesp(x),op:S.contas.map(c=>[c.id,c.nome]),se:g=>!String(g('forma')).startsWith('c:')},
     {k:'vinc',l:'Vir do acerto da §F§',t:'select',w:1,v:x?.vinculo?.item||'',op:[['','Não, valor próprio'],...S.acerto.itens.map(i=>[i.id,'Usar o valor de '+i.nome])]},{k:'vate',l:'Vínculo válido até (opcional)',t:'month',v:x?.vinculo?.ate||'',se:g=>g('vinc')},
-    {k:'baba',l:'Valor vem do Controle BÁ / Jaja (total da babá, sem Uber): efetivo = total do mês; previsto = efetivo + margem',t:'check',v:!!x?.baba,w:1},{k:'bmar',l:`Margem no custo previsto em ${mc(m)} (R$)`,t:'money',v:x?.baba?margemBaba(x,m):300,se:g=>g('baba'),aj:x?.baba?.margens?.length>1||Object.keys(x?.baba?.so||{}).length?'Hoje: '+[...(x.baba.margens||[]).map(h=>(h.de<'2001'?'início':mc(h.de))+' em diante: '+rs(h.v)),...Object.entries(x.baba.so||{}).map(([k,v])=>'só '+mc(k)+': '+rs(v))].join(' · '):''},
+    {k:'baba',l:'Valor vem do Controle BÁ / Jaja (total da babá, sem Uber): efetivo = total do mês; previsto = efetivo + margem',t:'check',v:!!x?.baba,w:1},{k:'bmar',l:`Margem no custo previsto em ${mc(m)} (R$)`,t:'money',v:x?.baba?margemBaba(x,m):150,se:g=>g('baba'),aj:x?.baba?.margens?.length>1||Object.keys(x?.baba?.so||{}).length?'Hoje: '+[...(x.baba.margens||[]).map(h=>(h.de<'2001'?'início':mc(h.de))+' em diante: '+rs(h.v)),...Object.entries(x.baba.so||{}).map(([k,v])=>'só '+mc(k)+': '+rs(v))].join(' · '):''},
     {k:'besc',l:'Aplicar a margem',t:'select',v:'de',op:[['de',`de ${mc(m)} em diante`],['so',`só em ${mc(m)}`],['per','em um período'],['tudo','em todos os meses']],se:g=>g('baba')},
     {k:'bde',l:'Período: de',t:'month',v:m,se:g=>g('baba')&&g('besc')==='per'},{k:'bate',l:'até',t:'month',v:add(m,2),se:g=>g('baba')&&g('besc')==='per'}]),
     ...(x?.fatura?[{k:'conta',l:'A fatura é paga com o dinheiro de qual conta',t:'select',v:contaDesp(x),op:S.contas.map(c=>[c.id,c.nome]),w:1}]:[]),
@@ -1445,7 +1448,7 @@ async function editaDesp(id){
   if(o.tipo!=='Mensal'&&!o.ini)return aviso('Informe a competência inicial.');if(['Parcelada','Anual'].includes(o.tipo)&&!(o.n>0))return aviso('Informe o número de parcelas.');
   mut(x?`Despesa alterada: ${o.nome}`:`Despesa criada: ${o.nome}`,()=>{
     const d=x||{id:uid(),vals:[],ativo:true};Object.assign(d,{nome:o.nome,cat:o.cat,tipo:o.tipo,dia:o.dia,ini:o.ini||null,fim:o.fim||null,n:o.n||null,obs:o.obs});
-    if(!esp){const c=o.forma.startsWith('c:')?o.forma.slice(2):null;d.cartao=c;d.forma=c?'Cartão':o.forma;d.conta=c?null:o.conta||null;if(o.vinc)d.vinculo={item:o.vinc,ate:o.vate||null};else delete d.vinculo;if(o.baba){const B=d.baba||{},v=o.bmar??300;let L=B.margens&&B.margens.length?B.margens.slice():[{de:'2000-01',v:B.margem??300}],so={...(B.so||{})};
+    if(!esp){const c=o.forma.startsWith('c:')?o.forma.slice(2):null;d.cartao=c;d.forma=c?'Cartão':o.forma;d.conta=c?null:o.conta||null;if(o.vinc)d.vinculo={item:o.vinc,ate:o.vate||null};else delete d.vinculo;if(o.baba){const B=d.baba||{},v=o.bmar??150;let L=B.margens&&B.margens.length?B.margens.slice():[{de:'2000-01',v:B.margem??150}],so={...(B.so||{})};
       const mud=!x?.baba||Math.abs(v-margemBaba(x,m))>=EPS||['tudo','per'].includes(o.besc);
       if(mud){if(o.besc==='tudo'){L=[{de:'2000-01',v}];so={}}else if(o.besc==='so')so[m]=v;else if(o.besc==='per'&&o.bde&&o.bate&&o.bate>=o.bde){const dps=add(o.bate,1),depois=vig(L,dps);L=[...L.filter(h=>h.de<o.bde),{de:o.bde,v},...L.filter(h=>h.de>o.bate)];if(!L.some(h=>h.de===dps))L.push({de:dps,v:depois});L.sort((a,b)=>a.de<b.de?-1:1);for(const k in so)if(k>=o.bde&&k<=o.bate)delete so[k]}else{L=setVig(L,m,v);for(const k in so)if(k>=m)delete so[k]}}
       d.baba={margens:L,so}}else delete d.baba}
