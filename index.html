@@ -546,7 +546,10 @@ let _bl=null,_blT=0;
 /* resumo mais novo: o que o Controle BÁ / Jaja deixou neste navegador ou o guardado nos dados (vindo do Drive) */
 function babaFonte(s){const n=Date.now();if(n-_blT>2000){_blT=n;try{_bl=typeof localStorage!=='undefined'?JSON.parse(localStorage.getItem('jaja-resumo')||'null'):null}catch(e){_bl=null}}
   const a=s.babaApp&&s.babaApp.meses?s.babaApp:null,b=_bl&&_bl.meses?_bl:null;return !a?b:!b?a:(b.ts>a.ts?b:a)}
-const babaRes=(s,m)=>{const f=babaFonte(s),r=f&&f.meses[m];return r&&r.total!=null?r:null};
+/* a babá de um mês é paga no mês seguinte: o J.A de fevereiro usa a babá de janeiro (desloc = 1) */
+const babaDesloc=s=>{const d=s.despesas.find(x=>x.baba);return d&&d.baba.desloc!=null?+d.baba.desloc:1};
+const babaMes=(s,m)=>add(m,-babaDesloc(s));
+const babaRes=(s,m)=>{const f=babaFonte(s),r=f&&f.meses[babaMes(s,m)];return r&&r.total!=null?r:null};
 /* do mês atual em diante o Controle BÁ / Jaja manda; meses que já passaram mantêm o que foi digitado */
 const babaManda=(s,m)=>m>=mesReal(s);
 /* margem do previsto da babá: por período (vigência) e por mês avulso */
@@ -721,8 +724,8 @@ function linhasD(s,m){
     let prev=r.prev??(x.calc==='imposto'?imposto(s,m,'prev').total:cf?tetoDe(s,cf,add(m,-off(cf))):vig(x.vals,m)),auto=prev,vinc='';
     if(x.calc==='imposto'){auto=imposto(s,m,'atual').total;vinc='Calculado pela receita da PJ'}
     if(x.fatura){const c=s.cartoes.find(q=>q.id===x.fatura);if(c){auto=c.modoFat==='calc'?fatura(s,c,m).total:Math.max(prev,soma(lancFatura(s,c,m),q=>q.v));vinc='Ligada à fatura do cartão'}}
-    if(x.vinculo&&(!x.vinculo.ate||m<=x.vinculo.ate)&&(!x.vinculo.de||m>=x.vinculo.de)){const it=s.acerto.itens.find(i=>i.id===x.vinculo.item),v=it&&itemVale(it,m)?valItem(it,acertoVals(s,m).v,m,s):null;if(v!=null){auto=+v;vinc='Vem do acerto da §F§';if(x.baba&&babaRes(s,m)&&(acertoVals(s,m).v[it.id]==null||babaManda(s,m)))vinc='Vem do Controle BÁ / Jaja (pelo acerto)'}}
-    else if(x.baba&&babaRes(s,m)){auto=babaRes(s,m).total;vinc='Vem do Controle BÁ / Jaja'}
+    if(x.vinculo&&(!x.vinculo.ate||m<=x.vinculo.ate)&&(!x.vinculo.de||m>=x.vinculo.de)){const it=s.acerto.itens.find(i=>i.id===x.vinculo.item),v=it&&itemVale(it,m)?valItem(it,acertoVals(s,m).v,m,s):null;if(v!=null){auto=+v;vinc='Vem do acerto da §F§';if(x.baba&&babaRes(s,m)&&(acertoVals(s,m).v[it.id]==null||babaManda(s,m)))vinc='Vem do Controle BÁ / Jaja (pelo acerto)'+(babaDesloc(s)?' · babá de '+mc(babaMes(s,m)):'')}}
+    else if(x.baba&&babaRes(s,m)){auto=babaRes(s,m).total;vinc='Vem do Controle BÁ / Jaja'+(babaDesloc(s)?' · babá de '+mc(babaMes(s,m)):'')}
     const bm=x.baba&&babaRes(s,m)&&vinc.startsWith('Vem do Controle');if(bm&&(r.prev==null||babaManda(s,m)))prev=auto+margemBaba(x,m);
     const atual=r.na?0:(bm&&babaManda(s,m)?auto:r.atual??auto),pags=r.pags||[],pago=soma(pags,q=>q.v),pend=r.quitado||r.na?0:Math.max(0,atual-pago);
     out.push({id:x.id,nome:x.nome,cat:x.cat,tipo:x.tipo,dia:x.dia,forma:x.forma||'Conta',fatura:x.fatura||null,k:o.k,n:o.n,prev,atual,manual:r.atual!=null,vinc,pags,pago,pend,obs:r.obs||'',
@@ -868,9 +871,12 @@ function migrarBaba(s){if(s.babaLink)return false;s.babaLink=Date.now();
   const d=s.despesas.find(x=>x.vinculo&&x.vinculo.item==='cuidadora')||s.despesas.find(x=>!x.fatura&&/\b(baba|cuidadora)\b/.test(norm(x.nome)));
   if(!d||d.baba)return false;d.baba={margem:150};s.log.unshift({ts:Date.now(),desc:`${d.nome}: valor vem do Controle BÁ / Jaja (previsto = efetivo + R$ 150)`});return true}
 /* pedido de 20/12/2026: margem da babá R$ 150 em todos os meses */
+/* pedido de 20/12/2026: a babá de cada mês é paga no mês seguinte */
+function migrarDesloc(s){if(s.babaDes1)return false;s.babaDes1=Date.now();let n=0;for(const d of s.despesas)if(d.baba&&d.baba.desloc==null){d.baba.desloc=1;n++}
+  if(n)s.log.unshift({ts:Date.now(),desc:'Babá paga no mês seguinte: o J.A de cada mês usa a babá do mês anterior'});return n>0}
 function migrarMargem150(s){if(s.babaM150)return false;s.babaM150=Date.now();let n=0;for(const d of s.despesas)if(d.baba){d.baba={margens:[{de:'2000-01',v:150}],so:{}};n++}
   if(n)s.log.unshift({ts:Date.now(),desc:'Margem do previsto da babá: R$ 150 em todos os meses'});return n>0}
-function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s),l=migrar14(s),n=migrar15(s),o=migrar16(s),q=migrar17(s),r=migrar18(s),z=migrarBaba(s),z2=migrarMargem150(s);return z2||a||b||c||d||e||f||g||h||i||j||k||l||n||o||q||r||z}
+function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s),l=migrar14(s),n=migrar15(s),o=migrar16(s),q=migrar17(s),r=migrar18(s),z=migrarBaba(s),z2=migrarMargem150(s),z3=migrarDesloc(s);return z3||z2||a||b||c||d||e||f||g||h||i||j||k||l||n||o||q||r||z}
 /* v18: FIES parcelado (229 parcelas desde mar/23: jan/27 é a 47ª, a última em mar/42, projeção a 3,40% a.a.) */
 function migrar18(s){
   if(s.v>=18)return false;
@@ -1306,7 +1312,7 @@ ${simCartoes(at)}
   <div class="tb sec"><table><thead><tr><th>Mês</th><th class="n">Sobra atual</th><th class="n">Sobra simulada</th><th class="n">Impacto no mês</th><th class="n">Saldo atual</th><th class="n">Saldo simulado</th></tr></thead><tbody>${A.map((r,i)=>{const b=B[i],d=b.sobra-r.sobra,c=v=>v<-EPS?'neg':'';return`<tr><td>${mc(r.m)}</td><td class="n ${c(r.sobra)}">${num(r.sobra)}</td><td class="n ${c(b.sobra)}">${num(b.sobra)}</td><td class="n ${d<-EPS?'neg':d>EPS?'pos':'mut'}">${Math.abs(d)<EPS?'—':num(d)}</td><td class="n ${c(r.fim)}">${num(r.fim)}</td><td class="n ${c(b.fim)}">${num(b.fim)}</td></tr>`}).join('')}</tbody></table></div>`;
 };
 
-const VERSAO='20/12 20h38'
+const VERSAO='20/12 20h46'
 const dataMenos=(d,n)=>{const x=new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10)-n));return x.toISOString().slice(0,10)};
 const pagoPor=x=>{const d=S.despesas.find(z=>z.id===x.id);if(!d)return'';if(d.fatura)return'fatura paga pela '+(S.contas.find(c=>c.id===contaDesp(d))||{nome:'conta'}).nome;const c=S.contas.find(z=>z.id===contaDesp(d));return (d.forma&&d.forma!=='Conta'?d.forma+' · ':'')+(c?c.nome:'conta')};;
 const limMax=c=>c.limMax!=null?+c.limMax:c.id==='inter'?8000:null;
@@ -1352,7 +1358,7 @@ T.diagnostico=()=>{
 T.dados=()=>{
   const d=S.config.ultimoBackup;
   return topo('Dados e backup<span class="mut pq" style="font-family:inherit;font-weight:400"> · versão ${VERSAO}</span>',armaz==='nenhum'?'<span class="neg">Este navegador não está guardando os dados. Faça backup antes de fechar.</span>':`Salvo automaticamente neste navegador${S.savedAt?', às '+new Date(S.savedAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}.`)+
-  (()=>{const f=babaFonte(S),d=S.despesas.find(x=>x.baba);return`<div class="card" style="margin-bottom:14px"><h2>Controle BÁ / Jaja</h2><p style="margin:8px 0 0">${f?`Valores da babá recebidos em <b>${new Date(f.ts).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</b>${f.versao?' (versão '+esc(f.versao)+' do Controle BÁ / Jaja)':''}. Mês atual: <b>${rs((babaRes(S,mesReal(S))||{}).total||0)}</b>.`:'<span class="neg">Ainda não recebi os valores da babá.</span> Abra o Controle BÁ / Jaja (jamilaalfonso.github.io/Controle-B-Jaja) neste mesmo navegador e volte aqui.'} ${d?`Despesa ligada: <b>${esc(d.nome)}</b> (previsto = efetivo + margem).`:'<span class="neg">Nenhuma despesa ligada.</span> Em Despesas, edite a da babá e marque "Valor vem do Controle BÁ / Jaja".'}</p></div>`})()+
+  (()=>{const f=babaFonte(S),d=S.despesas.find(x=>x.baba);return`<div class="card" style="margin-bottom:14px"><h2>Controle BÁ / Jaja</h2><p style="margin:8px 0 0">${f?`Valores da babá recebidos em <b>${new Date(f.ts).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</b>${f.versao?' (versão '+esc(f.versao)+' do Controle BÁ / Jaja)':''}. Em ${mc(mesReal(S))} no J.A: <b>${rs((babaRes(S,mesReal(S))||{}).total||0)}</b>${babaDesloc(S)?' (babá de '+mc(babaMes(S,mesReal(S)))+', paga no mês seguinte)':''}.`:'<span class="neg">Ainda não recebi os valores da babá.</span> Abra o Controle BÁ / Jaja (jamilaalfonso.github.io/Controle-B-Jaja) neste mesmo navegador e volte aqui.'} ${d?`Despesa ligada: <b>${esc(d.nome)}</b> (previsto = efetivo + margem).`:'<span class="neg">Nenhuma despesa ligada.</span> Em Despesas, edite a da babá e marque "Valor vem do Controle BÁ / Jaja".'}</p></div>`})()+
   (syncOk()?`<div class="card" style="margin-bottom:14px"><h2>Google Drive</h2><p style="margin:8px 0 12px">${lsg('ja-conta')?`Conectado${SY.email?' como <b>'+esc(SY.email)+'</b>':''}. Cada alteração vai para o seu Drive e aparece nos outros aparelhos em que você entrar com a mesma conta.`:'Entre com a sua conta Google para usar os mesmos dados no computador e no celular.'}</p><div class="lin">${lsg('ja-conta')?bt('Sincronizar agora','syncagora','','v')+bt('Sair','sair'):bt('Entrar com Google','entrar','','p')}</div></div>`:'')+
   `<div class="g2"><div class="card"><h2>Cópia de segurança</h2><p style="margin:8px 0 12px">${d?'Última em '+new Date(d).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'.':'Você ainda não fez nenhuma.'} Limpar os dados do Chrome apaga o que está salvo aqui; a cópia é a sua garantia.</p><div class="lin">${bt('Salvar cópia de segurança','backup','','v')}${bt('Restaurar cópia','restaura')}${window.showDirectoryPicker?bt(ui.pasta?'Trocar pasta automática':'Escolher pasta automática','pasta'):''}</div>${ui.pasta?`<p class="pq" style="margin-top:10px">Pasta: <b>${esc(ui.pasta)}</b>. ${ui.pastaOk?'Atualizada sozinha a cada alteração.':bt('Autorizar nesta sessão','pastaok','','s')}</p>`:''}</div>
   ${location.protocol==='https:'?'':`<div class="card"><h2>Ver no celular</h2><p style="margin:8px 0 12px">Gera um arquivo do aplicativo com a foto dos seus dados de agora. Envie para o celular e abra no navegador. Para ver alterações novas, gere outro.</p>${bt('Gerar cópia para o celular','celular')}</div>`}
@@ -1432,6 +1438,7 @@ async function editaDesp(id){
     {k:'conta',l:'Sai de qual conta (quando não é cartão)',t:'select',v:x?.conta||contaDesp(x),op:S.contas.map(c=>[c.id,c.nome]),se:g=>!String(g('forma')).startsWith('c:')},
     {k:'vinc',l:'Vir do acerto da §F§',t:'select',w:1,v:x?.vinculo?.item||'',op:[['','Não, valor próprio'],...S.acerto.itens.map(i=>[i.id,'Usar o valor de '+i.nome])]},{k:'vate',l:'Vínculo válido até (opcional)',t:'month',v:x?.vinculo?.ate||'',se:g=>g('vinc')},
     {k:'baba',l:'Valor vem do Controle BÁ / Jaja (total da babá, sem Uber): efetivo = total do mês; previsto = efetivo + margem',t:'check',v:!!x?.baba,w:1},{k:'bmar',l:`Margem no custo previsto em ${mc(m)} (R$)`,t:'money',v:x?.baba?margemBaba(x,m):150,se:g=>g('baba'),aj:x?.baba?.margens?.length>1||Object.keys(x?.baba?.so||{}).length?'Hoje: '+[...(x.baba.margens||[]).map(h=>(h.de<'2001'?'início':mc(h.de))+' em diante: '+rs(h.v)),...Object.entries(x.baba.so||{}).map(([k,v])=>'só '+mc(k)+': '+rs(v))].join(' · '):''},
+    {k:'bdes',l:'A babá de um mês é paga no mês seguinte (ex.: a de janeiro sai em fevereiro)',t:'check',v:x?.baba?(x.baba.desloc??1)>0:true,w:1,se:g=>g('baba')},
     {k:'besc',l:'Aplicar a margem',t:'select',v:'de',op:[['de',`de ${mc(m)} em diante`],['so',`só em ${mc(m)}`],['per','em um período'],['tudo','em todos os meses']],se:g=>g('baba')},
     {k:'bde',l:'Período: de',t:'month',v:m,se:g=>g('baba')&&g('besc')==='per'},{k:'bate',l:'até',t:'month',v:add(m,2),se:g=>g('baba')&&g('besc')==='per'}]),
     ...(x?.fatura?[{k:'conta',l:'A fatura é paga com o dinheiro de qual conta',t:'select',v:contaDesp(x),op:S.contas.map(c=>[c.id,c.nome]),w:1}]:[]),
@@ -1451,7 +1458,7 @@ async function editaDesp(id){
     if(!esp){const c=o.forma.startsWith('c:')?o.forma.slice(2):null;d.cartao=c;d.forma=c?'Cartão':o.forma;d.conta=c?null:o.conta||null;if(o.vinc)d.vinculo={item:o.vinc,ate:o.vate||null};else delete d.vinculo;if(o.baba){const B=d.baba||{},v=o.bmar??150;let L=B.margens&&B.margens.length?B.margens.slice():[{de:'2000-01',v:B.margem??150}],so={...(B.so||{})};
       const mud=!x?.baba||Math.abs(v-margemBaba(x,m))>=EPS||['tudo','per'].includes(o.besc);
       if(mud){if(o.besc==='tudo'){L=[{de:'2000-01',v}];so={}}else if(o.besc==='so')so[m]=v;else if(o.besc==='per'&&o.bde&&o.bate&&o.bate>=o.bde){const dps=add(o.bate,1),depois=vig(L,dps);L=[...L.filter(h=>h.de<o.bde),{de:o.bde,v},...L.filter(h=>h.de>o.bate)];if(!L.some(h=>h.de===dps))L.push({de:dps,v:depois});L.sort((a,b)=>a.de<b.de?-1:1);for(const k in so)if(k>=o.bde&&k<=o.bate)delete so[k]}else{L=setVig(L,m,v);for(const k in so)if(k>=m)delete so[k]}}
-      d.baba={margens:L,so}}else delete d.baba}
+      d.baba={margens:L,so,desloc:o.bdes?1:0}}else delete d.baba}
     if(!x?.calc){if(!x)d.vals=[{de:o.ini||m,v:o.v}];else if(Math.abs(o.v-vig(d.vals,m))>=EPS){if(o.esc==='tudo')d.vals=[{de:'2000-01',v:o.v}];else if(o.esc==='so')cel(m,'d',d.id).prev=o.v;else d.vals=setVig(d.vals,m,o.v)}}
     if(d.fatura){const c=S.cartoes.find(z=>z.id===d.fatura);if(c){c.teto=vig(d.vals,mesReal(S));c.vence=o.dia}}
     if(d.fatura&&o.conta)d.conta=o.conta;

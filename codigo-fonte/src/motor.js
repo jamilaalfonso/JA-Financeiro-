@@ -45,7 +45,10 @@ let _bl=null,_blT=0;
 /* resumo mais novo: o que o Controle BÁ / Jaja deixou neste navegador ou o guardado nos dados (vindo do Drive) */
 function babaFonte(s){const n=Date.now();if(n-_blT>2000){_blT=n;try{_bl=typeof localStorage!=='undefined'?JSON.parse(localStorage.getItem('jaja-resumo')||'null'):null}catch(e){_bl=null}}
   const a=s.babaApp&&s.babaApp.meses?s.babaApp:null,b=_bl&&_bl.meses?_bl:null;return !a?b:!b?a:(b.ts>a.ts?b:a)}
-const babaRes=(s,m)=>{const f=babaFonte(s),r=f&&f.meses[m];return r&&r.total!=null?r:null};
+/* a babá de um mês é paga no mês seguinte: o J.A de fevereiro usa a babá de janeiro (desloc = 1) */
+const babaDesloc=s=>{const d=s.despesas.find(x=>x.baba);return d&&d.baba.desloc!=null?+d.baba.desloc:1};
+const babaMes=(s,m)=>add(m,-babaDesloc(s));
+const babaRes=(s,m)=>{const f=babaFonte(s),r=f&&f.meses[babaMes(s,m)];return r&&r.total!=null?r:null};
 /* do mês atual em diante o Controle BÁ / Jaja manda; meses que já passaram mantêm o que foi digitado */
 const babaManda=(s,m)=>m>=mesReal(s);
 /* margem do previsto da babá: por período (vigência) e por mês avulso */
@@ -220,8 +223,8 @@ function linhasD(s,m){
     let prev=r.prev??(x.calc==='imposto'?imposto(s,m,'prev').total:cf?tetoDe(s,cf,add(m,-off(cf))):vig(x.vals,m)),auto=prev,vinc='';
     if(x.calc==='imposto'){auto=imposto(s,m,'atual').total;vinc='Calculado pela receita da PJ'}
     if(x.fatura){const c=s.cartoes.find(q=>q.id===x.fatura);if(c){auto=c.modoFat==='calc'?fatura(s,c,m).total:Math.max(prev,soma(lancFatura(s,c,m),q=>q.v));vinc='Ligada à fatura do cartão'}}
-    if(x.vinculo&&(!x.vinculo.ate||m<=x.vinculo.ate)&&(!x.vinculo.de||m>=x.vinculo.de)){const it=s.acerto.itens.find(i=>i.id===x.vinculo.item),v=it&&itemVale(it,m)?valItem(it,acertoVals(s,m).v,m,s):null;if(v!=null){auto=+v;vinc='Vem do acerto da §F§';if(x.baba&&babaRes(s,m)&&(acertoVals(s,m).v[it.id]==null||babaManda(s,m)))vinc='Vem do Controle BÁ / Jaja (pelo acerto)'}}
-    else if(x.baba&&babaRes(s,m)){auto=babaRes(s,m).total;vinc='Vem do Controle BÁ / Jaja'}
+    if(x.vinculo&&(!x.vinculo.ate||m<=x.vinculo.ate)&&(!x.vinculo.de||m>=x.vinculo.de)){const it=s.acerto.itens.find(i=>i.id===x.vinculo.item),v=it&&itemVale(it,m)?valItem(it,acertoVals(s,m).v,m,s):null;if(v!=null){auto=+v;vinc='Vem do acerto da §F§';if(x.baba&&babaRes(s,m)&&(acertoVals(s,m).v[it.id]==null||babaManda(s,m)))vinc='Vem do Controle BÁ / Jaja (pelo acerto)'+(babaDesloc(s)?' · babá de '+mc(babaMes(s,m)):'')}}
+    else if(x.baba&&babaRes(s,m)){auto=babaRes(s,m).total;vinc='Vem do Controle BÁ / Jaja'+(babaDesloc(s)?' · babá de '+mc(babaMes(s,m)):'')}
     const bm=x.baba&&babaRes(s,m)&&vinc.startsWith('Vem do Controle');if(bm&&(r.prev==null||babaManda(s,m)))prev=auto+margemBaba(x,m);
     const atual=r.na?0:(bm&&babaManda(s,m)?auto:r.atual??auto),pags=r.pags||[],pago=soma(pags,q=>q.v),pend=r.quitado||r.na?0:Math.max(0,atual-pago);
     out.push({id:x.id,nome:x.nome,cat:x.cat,tipo:x.tipo,dia:x.dia,forma:x.forma||'Conta',fatura:x.fatura||null,k:o.k,n:o.n,prev,atual,manual:r.atual!=null,vinc,pags,pago,pend,obs:r.obs||'',
@@ -367,9 +370,12 @@ function migrarBaba(s){if(s.babaLink)return false;s.babaLink=Date.now();
   const d=s.despesas.find(x=>x.vinculo&&x.vinculo.item==='cuidadora')||s.despesas.find(x=>!x.fatura&&/\b(baba|cuidadora)\b/.test(norm(x.nome)));
   if(!d||d.baba)return false;d.baba={margem:150};s.log.unshift({ts:Date.now(),desc:`${d.nome}: valor vem do Controle BÁ / Jaja (previsto = efetivo + R$ 150)`});return true}
 /* pedido de 20/12/2026: margem da babá R$ 150 em todos os meses */
+/* pedido de 20/12/2026: a babá de cada mês é paga no mês seguinte */
+function migrarDesloc(s){if(s.babaDes1)return false;s.babaDes1=Date.now();let n=0;for(const d of s.despesas)if(d.baba&&d.baba.desloc==null){d.baba.desloc=1;n++}
+  if(n)s.log.unshift({ts:Date.now(),desc:'Babá paga no mês seguinte: o J.A de cada mês usa a babá do mês anterior'});return n>0}
 function migrarMargem150(s){if(s.babaM150)return false;s.babaM150=Date.now();let n=0;for(const d of s.despesas)if(d.baba){d.baba={margens:[{de:'2000-01',v:150}],so:{}};n++}
   if(n)s.log.unshift({ts:Date.now(),desc:'Margem do previsto da babá: R$ 150 em todos os meses'});return n>0}
-function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s),l=migrar14(s),n=migrar15(s),o=migrar16(s),q=migrar17(s),r=migrar18(s),z=migrarBaba(s),z2=migrarMargem150(s);return z2||a||b||c||d||e||f||g||h||i||j||k||l||n||o||q||r||z}
+function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s),l=migrar14(s),n=migrar15(s),o=migrar16(s),q=migrar17(s),r=migrar18(s),z=migrarBaba(s),z2=migrarMargem150(s),z3=migrarDesloc(s);return z3||z2||a||b||c||d||e||f||g||h||i||j||k||l||n||o||q||r||z}
 /* v18: FIES parcelado (229 parcelas desde mar/23: jan/27 é a 47ª, a última em mar/42, projeção a 3,40% a.a.) */
 function migrar18(s){
   if(s.v>=18)return false;
