@@ -144,7 +144,7 @@ function dispCartao(s,c){
   return{inf:c.disp,naoRefl:soma(nr,g=>g.v),lib,atual:(+c.disp||0)-soma(nr,g=>g.v)+lib};
 }
 /* Mês do cartão. Dois tetos valem ao mesmo tempo: o valor máximo da fatura e o limite do banco. */
-function cartao(s,c,m,ajuste=0){
+function cartao(s,c,m,ajuste=0,opt={}){
   const R0=isoHoje().slice(0,7),CI=cartIni(s),H=R0<CI?CI:R0,cur=m===R0&&R0>=CI,d=dispCartao(s,c),L=lancCiclo(s,c,m),lanc=soma(L,x=>x.v),teto=tetoDe(s,c,m);
   const lim=c.limite?(+c.limite||0)+(+c.temp||0):null,rem=parcAte(s,c,add(m,1));
   let est=lanc;
@@ -157,14 +157,15 @@ function cartao(s,c,m,ajuste=0){
   const base=Math.min(espTeto,espLim)+ajuste;
   const usadoDe=p=>soma(s.compras.filter(g=>g.prev===p.id&&(p.mes||ciclo(c,g.data)===m)),g=>g.v/(g.n||1));
   const fr=cur?Math.min(1,semanasRest(m)/semanasMes(m)):1; /* mês em andamento: o que já passou está no limite usado do banco */
-  const linhas=previsoesDo(s,c,m).map(p=>{const usado=usadoDe(p),prev=p.sobra?0:plano(p,m),prop=!p.sobra&&p.modo!=='valor'&&fr<1;return{...p,prev,usado,resta:p.sobra?0:Math.max(0,prop?Math.min(prev-usado,prev*fr):prev-usado),prop:prop?{f:fr,r:semanasRest(m),n:semanasMes(m)}:null,estouro:p.sobra?0:Math.max(0,usado-prev)}});
+  const linhas=previsoesDo(s,c,m).map(p=>{const usado=usadoDe(p),prev=p.sobra?0:plano(p,m),prop=!p.sobra&&(p.modo==='semana'||(p.modo==='viagem'&&!(+p.c)))&&fr<1;return{...p,prev,usado,resta:p.sobra?0:Math.max(0,prop?Math.min(prev-usado,prev*fr):prev-usado),prop:prop?{f:fr,r:semanasRest(m),n:semanasMes(m)}:null,estouro:p.sobra?0:Math.max(0,usado-prev)}});
   const restaFixa=soma(linhas,l=>l.resta),folga=base-restaFixa,sb=linhas.filter(l=>l.sobra),sem=semanasRest(m);
-  for(const l of sb){l.semanas=cur?sem:nSem(l,m);l.resta=Math.max(0,folga)/sb.length;if(+l.max>0)l.resta=Math.min(l.resta,+l.max*l.semanas);l.prev=l.usado+l.resta;l.porSemana=l.resta/l.semanas;l.noTeto=+l.max>0&&l.porSemana>=+l.max-EPS}
+  const cx=cur&&!opt.semCaixa?caixaLivre(s):null;
+  for(const l of sb){l.semanas=cur?sem:nSem(l,m);l.resta=Math.max(0,folga)/sb.length;if(cx!=null&&cx<l.resta*sb.length){l.resta=Math.max(0,cx)/sb.length;l.caixa=true}if(+l.max>0)l.resta=Math.min(l.resta,+l.max*l.semanas);l.prev=l.usado+l.resta;l.porSemana=l.resta/l.semanas;l.noTeto=+l.max>0&&l.porSemana>=+l.max-EPS}
   const resta=soma(linhas,l=>l.resta),parc=L.filter(x=>x.parc),usado=soma(linhas,l=>l.usado);
   /* limite que o banco deve mostrar depois de pagar a fatura anterior para a fatura deste mês não passar do teto */
   const limIdeal=lim==null?null:Math.min(lim,teto+rem),reduzir=lim==null?0:cur?Math.max(0,d.atual-Math.max(0,espTeto)):Math.max(0,lim-limIdeal);
   return{c,m,d,cur,futuro:m>H,L,lanc,est,teto,lim,rem,limIdeal,reduzir,espTeto,espLim,base,preso:espLim<espTeto?'limite':'teto',linhas,parc,vParc:soma(parc,x=>x.v),prev:soma(linhas,l=>l.prev),usado,
-    resta,restaFixa,livre:Math.max(0,folga-soma(sb,l=>l.resta)),falta:Math.max(0,-folga),total:est+resta,outros:Math.max(0,est-soma(parc.filter(x=>!x.prev),x=>x.v)-usado),
+    resta,restaFixa,livre:sb.some(l=>l.caixa)?0:Math.max(0,folga-soma(sb,l=>l.resta)),falta:Math.max(0,-folga),total:est+resta,outros:Math.max(0,est-soma(parc.filter(x=>!x.prev),x=>x.v)-usado),
     impr:s.compras.filter(g=>g.cartao===c.id&&!g.prev&&ciclo(c,g.data)===m),utilizado:lim==null?null:lim-d.atual,comida:sb[0]||null};
 }
 /* sequência de meses, com o limite livre antes de pagar a fatura anterior e no fim do mês */
@@ -271,12 +272,20 @@ function faturasAndamento(s,H,cs,base){
   const dsp=linhasD(s,N).filter(x=>!x.fatura&&N+'-'+p2(x.dia||28)<=ult&&x.pend>EPS);
   return{fat,fatTot:tot,livreFat:base-tot,entAntes:ent,dspAntes:dsp,entAntesV:soma(ent,x=>x.pend)-soma(dsp,x=>x.pend)};
 }
+/* dinheiro em conta que sobra no mês em andamento: saldo − contas que faltam − previstos do cartão que faltam (gasolina...) − reserva. É o que dá para a alimentação. */
+let _cx=false;
+function caixaLivre(s){
+  if(_cx)return null;_cx=true;try{
+  const H=mesReal(s),t=totais(s,H),at=atrasados(s,H),prev=soma(s.cartoes,c=>cartao(s,c,H,{semCaixa:true}).restaFixa);
+  return saldo(s).total-t.aPagar-at.vd-(+s.config.reserva||0)-prev;
+  }finally{_cx=false}
+}
 /* indicadores principais */
 function quatro(s){
   const H=mesReal(s),t=totais(s,H),sd=saldo(s),at=atrasados(s,H),cs=s.cartoes.map(c=>cartao(s,c,mesCart(s))),res=+s.config.reserva||0;
   const falta=t.aPagar+at.vd,receber=t.aReceber+at.ve;
   return{H,t,sd,at,cs,res,hoje:sd.total,falta,receber,limPrev:soma(cs,c=>c.restaFixa),limFalta:soma(cs,c=>c.falta),limDisp:soma(cs,c=>c.base),comida:cs.find(c=>c.comida),
-    livreHoje:sd.total-falta-res,livreProj:sd.total+receber-falta-res,...faturasAndamento(s,H,cs,sd.total-falta-res)};
+    prevCart:soma(cs,c=>c.restaFixa),livreHoje:sd.total-falta-res-soma(cs,c=>c.restaFixa),livreProj:sd.total+receber-falta-res-soma(cs,c=>c.restaFixa),...faturasAndamento(s,H,cs,sd.total-falta-res)};
 }
 /* ---- SIMULAÇÃO: aplica efeitos numa cópia do estado ---- */
 function simular(s,sims){
@@ -323,7 +332,13 @@ function antecipar(s,x,de,q,desc,id){
 }
 
 /* ---- ATUALIZAÇÃO DE DADOS: cartões automáticos a partir de janeiro/2027 ---- */
-function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s);return a||b||c||d||e||f||g||h||i||j}
+function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s);return a||b||c||d||e||f||g||h||i||j||k}
+/* v13: gasolina avulsa (vinda do Excel) passa a ser por semana, para contar só as semanas que faltam */
+function migrar13(s){
+  if(s.v>=13)return false;
+  for(const p of s.previsoes)if(norm(p.nome)==='gasolina'&&p.modo==='qtd'){p.modo='semana';p.b=1}
+  s.v=13;s.log.unshift({ts:Date.now(),desc:'Gasolina por semana; alimentação limitada ao dinheiro em conta no mês em andamento'});return true;
+}
 /* v12: alimentação sempre calculada pelo que sobra no teto (mantém só o máximo por semana) */
 function migrar12(s){
   if(s.v>=12)return false;
