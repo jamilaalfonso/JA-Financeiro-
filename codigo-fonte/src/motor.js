@@ -40,6 +40,9 @@ function ultima(x){
   return f;
 }
 
+/* ---- CONTROLE BÁ / JAJA (mesmo site): total da babá por mês, sem Uber ---- */
+const babaRes=(s,m)=>{const r=s.babaApp&&s.babaApp.meses&&s.babaApp.meses[m];return r&&r.total!=null?r:null};
+const babaItem=(s,i)=>s.despesas.some(d=>d.baba&&d.vinculo&&d.vinculo.item===i.id);
 /* ---- ACERTO JASMINE / ROBERTO ---- */
 const temV=o=>o&&o.v&&Object.keys(o.v).length;
 function acertoVals(s,m){
@@ -47,14 +50,14 @@ function acertoVals(s,m){
   if(!s.config.repetirAcerto)return{v:{}};
   const ult=Object.keys(A.meses).filter(k=>k<m&&temV(A.meses[k])).sort().pop();
   if(!ult)return{v:{}};
-  const v={...A.meses[ult].v};for(const i of A.itens)if(i.naoRepete||i.vals||s.previsoes.some(p=>p.acerto===i.id))delete v[i.id];
+  const v={...A.meses[ult].v};for(const i of A.itens)if(i.naoRepete||i.vals||babaItem(s,i)||s.previsoes.some(p=>p.acerto===i.id))delete v[i.id];
   return{v,de:ult};
 }
 /* valor do item no mês: o digitado no mês, ou o valor mensal do próprio item; null = nunca informado */
 const itemVale=(i,m)=>(!i.ini||m>=i.ini)&&(!i.fim||m<=i.fim);
 /* gastos de cartão marcados para entrar no acerto (ex.: deslocamentos no Mercado Pago) */
 function doCartao(s,i,m){let t=0,n=0;for(const c of s.cartoes)for(const l of cartao(s,c,m).linhas)if(l.acerto===i.id){t+=Math.max(l.prev,l.usado);n++}return n?t:null}
-const valItem=(i,v,m,s)=>v[i.id]!=null?+v[i.id]:(s&&doCartao(s,i,m))??(i.vals?vig(i.vals,m):null);
+const valItem=(i,v,m,s)=>v[i.id]!=null?+v[i.id]:(s&&babaItem(s,i)&&babaRes(s,m)?babaRes(s,m).total:null)??(s&&doCartao(s,i,m))??(i.vals?vig(i.vals,m):null);
 function acerto(s,m){
   const {v,de}=acertoVals(s,m),M=s.acerto.meses[m]||{};
   const itens=s.acerto.itens.filter(i=>itemVale(i,m)).map(i=>{const dc=v[i.id]==null?doCartao(s,i,m):null,valor=valItem(i,v,m,s)||0,so=M.p&&M.p[i.id]!=null,pct=so?M.p[i.id]:vig(i.pct,m);return{...i,valor,doCartao:dc!=null,desc:i.desc?vig(i.desc,m)||'':'',p:pct,soMes:so,parte:valor*pct/100}});
@@ -209,7 +212,9 @@ function linhasD(s,m){
     let prev=r.prev??(x.calc==='imposto'?imposto(s,m,'prev').total:cf?tetoDe(s,cf,add(m,-off(cf))):vig(x.vals,m)),auto=prev,vinc='';
     if(x.calc==='imposto'){auto=imposto(s,m,'atual').total;vinc='Calculado pela receita da PJ'}
     if(x.fatura){const c=s.cartoes.find(q=>q.id===x.fatura);if(c){auto=c.modoFat==='calc'?fatura(s,c,m).total:Math.max(prev,soma(lancFatura(s,c,m),q=>q.v));vinc='Ligada à fatura do cartão'}}
-    if(x.vinculo&&(!x.vinculo.ate||m<=x.vinculo.ate)&&(!x.vinculo.de||m>=x.vinculo.de)){const it=s.acerto.itens.find(i=>i.id===x.vinculo.item),v=it&&itemVale(it,m)?valItem(it,acertoVals(s,m).v,m,s):null;if(v!=null){auto=+v;vinc='Vem do acerto da §F§'}}
+    if(x.vinculo&&(!x.vinculo.ate||m<=x.vinculo.ate)&&(!x.vinculo.de||m>=x.vinculo.de)){const it=s.acerto.itens.find(i=>i.id===x.vinculo.item),v=it&&itemVale(it,m)?valItem(it,acertoVals(s,m).v,m,s):null;if(v!=null){auto=+v;vinc='Vem do acerto da §F§';if(x.baba&&babaRes(s,m)&&(acertoVals(s,m).v[it.id]==null))vinc='Vem do Controle BÁ / Jaja (pelo acerto)'}}
+    else if(x.baba&&babaRes(s,m)){auto=babaRes(s,m).total;vinc='Vem do Controle BÁ / Jaja'}
+    if(x.baba&&babaRes(s,m)&&r.prev==null)prev=auto+(x.baba.margem??300);
     const atual=r.na?0:r.atual??auto,pags=r.pags||[],pago=soma(pags,q=>q.v),pend=r.quitado||r.na?0:Math.max(0,atual-pago);
     out.push({id:x.id,nome:x.nome,cat:x.cat,tipo:x.tipo,dia:x.dia,forma:x.forma||'Conta',fatura:x.fatura||null,k:o.k,n:o.n,prev,atual,manual:r.atual!=null,vinc,pags,pago,pend,obs:r.obs||'',
       status:r.na?'N/A':pend<EPS&&(pago>0||atual<EPS||r.quitado)?'Pago':pago>0?'Parcial':m+'-'+p2(x.dia||28)<isoHoje()?'Vencido':'Pendente'});
@@ -349,7 +354,11 @@ function antecipar(s,x,de,q,desc,id){
 }
 
 /* ---- ATUALIZAÇÃO DE DADOS: cartões automáticos a partir de janeiro/2027 ---- */
-function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s),l=migrar14(s),n=migrar15(s),o=migrar16(s),q=migrar17(s),r=migrar18(s);return a||b||c||d||e||f||g||h||i||j||k||l||n||o||q||r}
+/* despesa da babá passa a vir do Controle BÁ / Jaja (efetivo = total do mês; previsto = efetivo + R$ 300) — uma vez só */
+function migrarBaba(s){if(s.babaLink)return false;s.babaLink=Date.now();
+  const d=s.despesas.find(x=>x.vinculo&&x.vinculo.item==='cuidadora')||s.despesas.find(x=>!x.fatura&&/\b(baba|cuidadora)\b/.test(norm(x.nome)));
+  if(!d||d.baba)return false;d.baba={margem:300};s.log.unshift({ts:Date.now(),desc:`${d.nome}: valor vem do Controle BÁ / Jaja (previsto = efetivo + R$ 300)`});return true}
+function migrar(s){const a=migrar2(s),b=migrar3(s),c=migrar4(s),d=migrar5(s),e=migrar6(s),f=migrar8(s),g=migrar9(s),h=migrar10(s),i=migrar11(s),j=migrar12(s),k=migrar13(s),l=migrar14(s),n=migrar15(s),o=migrar16(s),q=migrar17(s),r=migrar18(s),z=migrarBaba(s);return a||b||c||d||e||f||g||h||i||j||k||l||n||o||q||r||z}
 /* v18: FIES parcelado (229 parcelas desde mar/23: jan/27 é a 47ª, a última em mar/42, projeção a 3,40% a.a.) */
 function migrar18(s){
   if(s.v>=18)return false;

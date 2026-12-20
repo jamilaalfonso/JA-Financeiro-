@@ -35,7 +35,8 @@ async function editaDesp(id){
     {k:'fim',l:'Competência final (opcional)',t:'month',v:x?.fim||'',se:g=>['Mensal','Anual'].includes(g('tipo'))},
     ...(esp?[]:[{k:'forma',l:'Forma de pagamento',t:'select',v:x?.cartao?'c:'+x.cartao:x?.forma||'Conta',op:['Conta','Pix','Boleto','Débito automático','Dinheiro',...S.cartoes.map(c=>['c:'+c.id,'Cartão '+c.nome+' (entra na fatura)'])]},
     {k:'conta',l:'Sai de qual conta (quando não é cartão)',t:'select',v:x?.conta||contaDesp(x),op:S.contas.map(c=>[c.id,c.nome]),se:g=>!String(g('forma')).startsWith('c:')},
-    {k:'vinc',l:'Vir do acerto da §F§',t:'select',w:1,v:x?.vinculo?.item||'',op:[['','Não, valor próprio'],...S.acerto.itens.map(i=>[i.id,'Usar o valor de '+i.nome])]},{k:'vate',l:'Vínculo válido até (opcional)',t:'month',v:x?.vinculo?.ate||'',se:g=>g('vinc')}]),
+    {k:'vinc',l:'Vir do acerto da §F§',t:'select',w:1,v:x?.vinculo?.item||'',op:[['','Não, valor próprio'],...S.acerto.itens.map(i=>[i.id,'Usar o valor de '+i.nome])]},{k:'vate',l:'Vínculo válido até (opcional)',t:'month',v:x?.vinculo?.ate||'',se:g=>g('vinc')},
+    {k:'baba',l:'Valor vem do Controle BÁ / Jaja (total da babá, sem Uber): efetivo = total do mês; previsto = efetivo + margem',t:'check',v:!!x?.baba,w:1},{k:'bmar',l:'Margem no custo previsto (R$)',t:'money',v:x?.baba?.margem??300,se:g=>g('baba')}]),
     ...(x?.fatura?[{k:'conta',l:'A fatura é paga com o dinheiro de qual conta',t:'select',v:contaDesp(x),op:S.contas.map(c=>[c.id,c.nome]),w:1}]:[]),
     {k:'obs',l:'Observações',t:'area',v:x?.obs,w:1}]);
   { /* valor total ÷ parcelas = valor de cada parcela (e o contrário) */
@@ -50,7 +51,7 @@ async function editaDesp(id){
   if(o.tipo!=='Mensal'&&!o.ini)return aviso('Informe a competência inicial.');if(['Parcelada','Anual'].includes(o.tipo)&&!(o.n>0))return aviso('Informe o número de parcelas.');
   mut(x?`Despesa alterada: ${o.nome}`:`Despesa criada: ${o.nome}`,()=>{
     const d=x||{id:uid(),vals:[],ativo:true};Object.assign(d,{nome:o.nome,cat:o.cat,tipo:o.tipo,dia:o.dia,ini:o.ini||null,fim:o.fim||null,n:o.n||null,obs:o.obs});
-    if(!esp){const c=o.forma.startsWith('c:')?o.forma.slice(2):null;d.cartao=c;d.forma=c?'Cartão':o.forma;d.conta=c?null:o.conta||null;if(o.vinc)d.vinculo={item:o.vinc,ate:o.vate||null};else delete d.vinculo}
+    if(!esp){const c=o.forma.startsWith('c:')?o.forma.slice(2):null;d.cartao=c;d.forma=c?'Cartão':o.forma;d.conta=c?null:o.conta||null;if(o.vinc)d.vinculo={item:o.vinc,ate:o.vate||null};else delete d.vinculo;if(o.baba)d.baba={margem:o.bmar??300};else delete d.baba}
     if(!x?.calc){if(!x)d.vals=[{de:o.ini||m,v:o.v}];else if(Math.abs(o.v-vig(d.vals,m))>=EPS){if(o.esc==='tudo')d.vals=[{de:'2000-01',v:o.v}];else if(o.esc==='so')cel(m,'d',d.id).prev=o.v;else d.vals=setVig(d.vals,m,o.v)}}
     if(d.fatura){const c=S.cartoes.find(z=>z.id===d.fatura);if(c){c.teto=vig(d.vals,mesReal(S));c.vence=o.dia}}
     if(d.fatura&&o.conta)d.conta=o.conta;
@@ -428,10 +429,14 @@ addEventListener('unhandledrejection',e=>{console.error(e.reason);aviso('Algo n�
   {const vv=lsg('ja-ver');if(vv!==VERSAO){lss('ja-ver',VERSAO);if(vv)setTimeout(()=>aviso('Aplicativo atualizado: versão '+VERSAO),800)}}const novo=S===seed;delete S.foto;const antes=JSON.stringify(S);if(migrar(S)&&!novo)desfazer.push({desc:'Atualização do aplicativo',s:antes.replace(/"v":\d+/,'"v":18')});await kp('estado',S);
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
   ui.m=mesReal(S);if(!S.cartoes.length)ui.cart=null;const h=db&&await kg('pasta');if(h&&h.queryPermission){ui.pasta=h.name;ui.pastaOk=await h.queryPermission({mode:'readwrite'})==='granted'}
-  render();rodape();
+  lerBaba(true);render();rodape();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&lerBaba())render()});
   document.addEventListener('visibilitychange',async()=>{if(document.hidden||SR||$('#dlg').open||(typeof syncOk==='function'&&syncOk()&&lsg('ja-conta')))return;const n=await kg('estado');if(n&&n.savedAt>S.savedAt){S=n;desfazer=await kg('desfazer')||[];render();aviso('Dados atualizados por outra janela.')}});
 })();
 
+/* resumo publicado pelo Controle BÁ / Jaja neste mesmo site (localStorage 'jaja-resumo'); fica guardado nos dados (e no Drive) */
+function lerBaba(ini){if(typeof SR!=='undefined'&&SR)return false;let j;try{j=JSON.parse(localStorage.getItem('jaja-resumo')||'null')}catch(e){return false}
+  if(!j||!j.meses||(S.babaApp&&S.babaApp.ts>=j.ts))return false;S.babaApp={ts:j.ts,versao:j.versao,meses:j.meses};salvar();return true}
 /* arquivo de lançamentos de um mês (ex.: dezembro): junta ao que já existe, sem trocar os dados */
 async function aplicaMes(F){
   const m=F.m;if(!/^\d{4}-\d{2}$/.test(m||''))return aviso('Arquivo de mês inválido.');
