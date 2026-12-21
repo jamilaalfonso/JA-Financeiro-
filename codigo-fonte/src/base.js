@@ -37,6 +37,7 @@ let tsv,gravando=Promise.resolve();
 function salvar(){if(SR)return gravando;S.savedAt=Date.now();gravando=gravando.then(()=>kp('estado',S)).then(()=>kp('desfazer',desfazer.slice(-15)));clearTimeout(tsv);tsv=setTimeout(()=>gravaPasta(false),4000);if(typeof agendaSync==='function')agendaSync();return gravando}
 /* toda alteração passa por aqui: guarda ponto de desfazer, registra no histórico e salva */
 function mut(desc,fn,quieto){
+  if(typeof sincronizando==='function'&&sincronizando()){espera().then(()=>mut(desc,fn,quieto));return}
   if(SR){aviso('Você está vendo uma simulação. Saia dela para alterar os seus dados.','Sair da simulação',()=>{saiSim();render()});return}
   const antes=JSON.stringify(S);let r;try{r=fn()}catch(e){S=JSON.parse(antes);aviso('Não consegui aplicar: '+e.message);console.error(e);return}
   if(r===false)return;

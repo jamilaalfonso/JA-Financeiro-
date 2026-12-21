@@ -332,7 +332,7 @@ const C={
   sat:(e,id)=>{S.simulacoes.find(x=>x.id===id).ativa=e.checked;salvar();render()}
 };
 function valorMes(q,id,v){const m=ui.m;if(!aberto(m))return;const x=linha(q,m,id);if(v!=null&&Math.abs(v-x.atual)<EPS)return render();mut(v==null?`${x.nome} (${mc(m)}): de volta ao previsto`:`${x.nome} (${mc(m)}): ${rs(x.atual)} → ${rs(v)}`,()=>{const r=cel(m,q,id);if(v==null)delete r.atual;else r.atual=v})}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled){const f=A[b.dataset.a];if(f)f(b.dataset.v)}else{if(!e.target.closest('nav'))$('nav').classList.remove('ab');if(!e.target.closest('#gav,#avs,dialog'))fgav()}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled){const f=A[b.dataset.a],v=b.dataset.v;if(f){if(sincronizando()&&!['ir','menu','tema'].includes(b.dataset.a)){aviso('Sincronizando com o Drive antes…');espera().then(()=>f(v))}else f(v)}}else{if(!e.target.closest('nav'))$('nav').classList.remove('ab');if(!e.target.closest('#gav,#avs,dialog'))fgav()}});
 document.addEventListener('change',e=>{const c=e.target.dataset&&e.target.dataset.c;if(!c)return;const[k,id]=c.split('|');setTimeout(()=>{if(['datual','eatual','dpago','erec','aval','apct','pval','reserva','qadd','edia','teto','cmax','csaldo','cdisp'].includes(k)){const v=ler(e.target.value.replace('%',''));if(Number.isNaN(v)||v<0){aviso('Valor inválido. Use o formato 1.234,56.');return render()}C[k](e.target,id,v)}else C[k](e.target,id)},0)});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input.c'))e.target.blur();if(e.key==='Escape')fgav();if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!/INPUT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();voltar()}});
 

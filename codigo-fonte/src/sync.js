@@ -54,11 +54,15 @@ async function sincroniza(falar){if(SR)return;
 }
 let tsy;function agendaSync(){if(!syncOk()||!lsg('ja-conta'))return;clearTimeout(tsy);if(SY.fila){SY.pend=true;return}tsy=setTimeout(()=>sem()?marca('toque'):sincroniza(),2500)}
 async function entrar(){
+  SY.entrando=true;marca('indo');
   try{await token(lsg('ja-conta')?'':'consent');
     try{const u=(await(await gd('/drive/v3/about?fields=user(emailAddress)')).json()).user;SY.email=u.emailAddress;lss('ja-conta',SY.email)}catch(e){lss('ja-conta','sim')}
     await sincroniza(true);if(SY.estado==='vazio')aviso('Conectado. Restaure sua cópia de segurança em Dados e backup: ela vai para o Drive.');render();
-  }catch(e){marca('toque');aviso('Não foi possível entrar: '+e.message)}
+  }catch(e){marca('toque');aviso('Não foi possível entrar: '+e.message)}finally{SY.entrando=false}
 }
+/* espera a sincronização terminar antes de mexer nos dados ou gerar arquivos (evita usar dados velhos de outro aparelho) */
+const sincronizando=()=>syncOk()&&!!lsg('ja-conta')&&(SY.entrando||SY.fila);
+function espera(){return new Promise(ok=>{const t0=Date.now(),v=()=>!sincronizando()||Date.now()-t0>20000?ok():setTimeout(v,200);v()})}
 function sair(){if(SY.tk&&window.google)try{google.accounts.oauth2.revoke(SY.tk)}catch(e){}SY.tk=null;SY.id=null;lss('ja-conta',null);lss('ja-base',null);marca('off');render();aviso('Desconectado do Google. Os dados continuam neste aparelho.')}
 function rodape(){const e=$('#sy');if(!e)return;const t={off:'',indo:'Sincronizando…',ok:'Salvo no Drive'+(SY.quando?' às '+new Date(SY.quando).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''),erro:'Drive: não sincronizou',toque:'Toque para sincronizar',vazio:'Drive vazio: restaure a cópia'}[SY.estado];e.textContent=t;e.className='sy '+SY.estado;e.hidden=!t}
 if(syncOk()){

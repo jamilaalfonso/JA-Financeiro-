@@ -180,8 +180,10 @@ function cartao(s,c,m,ajuste=0,opt={}){
   const espTeto=teto-est+tetoProx,espLim=cur?d.atual:m>H&&lim!=null?lim-lanc-rem:Infinity;
   const base=Math.min(espTeto,espLim)+ajuste;
   const usadoDe=p=>soma(s.compras.filter(g=>g.prev===p.id&&(p.mes||ciclo(c,g.data)===m)),g=>g.v/(g.n||1));
+  /* lançados depois do limite informado: já baixaram o limite livre, então saem do que falta gastar */
+  const usadoNovo=p=>soma(s.compras.filter(g=>g.prev===p.id&&!g.refletida&&(p.mes||ciclo(c,g.data)===m)),g=>g.v/(g.n||1));
   /* mês em andamento: o que já passou está no limite usado do banco; o que se repete a cada 7 dias conta só os dias que faltam */
-  const linhas=previsoesDo(s,c,m).map(p=>{const usado=usadoDe(p),prev=p.sobra?0:plano(p,m),pd=porDia(p),prop=cur&&!p.sobra&&pd>0;return{...p,prev,usado,resta:p.sobra?0:Math.max(0,prop?pd*dP:prev-usado),prop:prop?{dias:dP,pd}:null,estouro:p.sobra?0:Math.max(0,usado-prev)}});
+  const linhas=previsoesDo(s,c,m).map(p=>{const usado=usadoDe(p),prev=p.sobra?0:plano(p,m),pd=porDia(p),prop=cur&&!p.sobra&&pd>0;return{...p,prev,usado,resta:p.sobra?0:Math.max(0,prop?pd*dP-usadoNovo(p):prev-usado),prop:prop?{dias:dP,pd}:null,estouro:p.sobra?0:Math.max(0,usado-prev)}});
   const restaFixa=soma(linhas,l=>l.resta),folga=base-restaFixa,sb=linhas.filter(l=>l.sobra),sem=semanasRest(m);
   const cx=null; /* a alimentação depende só do cartão: teto da fatura e limite livre no banco */
   for(const l of sb){l.semanas=cur?dP/7:nSem(l,m);l.dias=cur?dP:diasMes(m);l.resta=Math.max(0,folga)/sb.length;if(cx!=null&&cx<l.resta*sb.length){l.resta=Math.max(0,cx)/sb.length;l.caixa=true}if(+l.max>0)l.resta=Math.min(l.resta,+l.max*l.semanas);l.prev=l.usado+l.resta;l.porSemana=l.resta/l.semanas;l.noTeto=+l.max>0&&l.porSemana>=+l.max-EPS}
