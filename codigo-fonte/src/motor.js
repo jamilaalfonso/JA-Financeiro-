@@ -319,7 +319,8 @@ function caixaLivre(s,c){
 function quatro(s,M){
   const R=mesReal(s),fut=!!M&&M>R,H=fut?M:R,t=totais(s,H),at=fut?{d:[],e:[],vd:0,ve:0}:atrasados(s,H),cs=s.cartoes.map(c=>cartao(s,c,fut?H:mesCart(s))),res=reservaMes(s,H,t.sobraAtual);
   /* mês futuro: o dinheiro em conta é o saldo previsto no começo do mês (as outras contas ficam como estão) */
-  let sd=saldo(s);if(fut){const P=projecao(s,Math.max(12,mi(H)-mi(R)+1)),r=P.find(x=>x.m===H),ini=r?r.ini:sd.total,out=soma(sd.det.slice(1),x=>x.v);sd={total:ini,det:sd.det.map((x,i)=>({...x,v:i===0?ini-out:x.v}))}}
+  /* mês futuro: cada mês fica por si; o que sobrar dos meses anteriores não entra (pode ser usado antes) */
+  let sd=saldo(s);if(fut)sd={total:0,det:sd.det.map(x=>({...x,v:0}))};
   const falta=t.aPagar+at.vd,receber=t.aReceber+at.ve;
   return{H,fut,t,sd,at,cs,res,hoje:sd.total,falta,receber,limPrev:soma(cs,c=>c.restaFixa),limFalta:soma(cs,c=>c.falta),limDisp:soma(cs,c=>c.base),comida:cs.find(c=>c.comida),
     prevCart:soma(cs,c=>c.restaFixa),livreHoje:sd.total-falta-res,porConta:s.contas.map(cc=>{const k=s.cartoes.filter(c=>contaDo(s,c)===cc),v=(sd.det.find(x=>x.c===cc)||{v:0}).v,pv=soma(cs.filter(x=>k.includes(x.c)),x=>x.resta),al=soma(cs.filter(x=>k.includes(x.c)),x=>x.comida&&x.comida.caixa?x.comida.resta:0),pri=cc===s.contas[0];const ks=cs.filter(x=>k.includes(x.c)),lim=!pri&&Math.abs(v)<EPS&&ks.length,fonte=lim?soma(ks,x=>Math.max(0,x.base)):v;return{c:cc,saldo:fonte,porLimite:!!lim,prev:pv,alim:al,livre:fonte-pv-(pri?falta+res:0)}}),livreProj:sd.total+receber-falta-res,...faturasAndamento(s,H,cs,sd.total-falta-res)};
