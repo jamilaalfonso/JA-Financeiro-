@@ -186,7 +186,7 @@ function cartao(s,c,m,ajuste=0,opt={}){
   const linhas=previsoesDo(s,c,m).map(p=>{const usado=usadoDe(p),prev=p.sobra?0:plano(p,m),pd=porDia(p),prop=cur&&!p.sobra&&pd>0;return{...p,prev,usado,resta:p.sobra?0:Math.max(0,prop?pd*dP-usadoNovo(p):prev-usado),prop:prop?{dias:dP,pd}:null,estouro:p.sobra?0:Math.max(0,usado-prev)}});
   const restaFixa=soma(linhas,l=>l.resta),folga=base-restaFixa,sb=linhas.filter(l=>l.sobra),sem=semanasRest(m);
   const cx=null; /* a alimentação depende só do cartão: teto da fatura e limite livre no banco */
-  for(const l of sb){l.semanas=cur?dP/7:nSem(l,m);l.dias=cur?dP:diasMes(m);l.resta=Math.max(0,folga)/sb.length;if(cx!=null&&cx<l.resta*sb.length){l.resta=Math.max(0,cx)/sb.length;l.caixa=true}if(+l.max>0)l.resta=Math.min(l.resta,+l.max*l.semanas);l.prev=l.usado+l.resta;l.porSemana=l.resta/l.semanas;l.noTeto=+l.max>0&&l.porSemana>=+l.max-EPS}
+  for(const l of sb){l.semanas=cur?dP/7:nSem(l,m);l.dias=cur?dP:diasMes(m);l.resta=Math.max(0,folga)/sb.length;if(cx!=null&&cx<l.resta*sb.length){l.resta=Math.max(0,cx)/sb.length;l.caixa=true}if(+l.max>0)l.resta=Math.max(0,Math.min(l.resta,+l.max*l.semanas-(cur?usadoNovo(l):l.usado)));l.prev=l.usado+l.resta;l.porSemana=l.resta/l.semanas;l.noTeto=+l.max>0&&l.porSemana>=+l.max-EPS}
   const resta=soma(linhas,l=>l.resta),parc=L.filter(x=>x.parc),usado=soma(linhas,l=>l.usado);
   /* limite que o banco deve mostrar depois de pagar a fatura anterior para a fatura deste mês não passar do teto */
   const limIdeal=lim==null?null:Math.min(lim,teto+rem),reduzir=lim==null?0:cur?Math.max(0,d.atual-Math.max(0,espTeto)):Math.max(0,lim-limIdeal);
