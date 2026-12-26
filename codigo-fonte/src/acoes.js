@@ -468,6 +468,10 @@ async function aplicaMes(F){
       if(r.rec)c.recs=[{v,data:dt_(r.dia??x.dia),ts:0}];
     }
     if(F.acertoNa){(S.acerto.meses[m]??={}).na=true}
+    /* tirar despesas lançadas no lugar errado (vão para a lixeira) */
+    for(const q of F.remover||[]){const L=S.despesas.filter(d=>norm(d.nome).includes(norm(q.palavra))&&occ(d,m));for(const d of L){lixo('despesa',d.nome,'despesas',d);S.despesas=S.despesas.filter(z=>z!==d);for(const mm in S.meses)if(S.meses[mm].d)delete S.meses[mm].d[d.id];(rel.rem??=[]).push(d.nome)}}
+    /* previsões do cartão (gasto que ainda vai acontecer) */
+    for(const q of F.p||[]){const c=S.cartoes.find(z=>z.id===q.cartao)||S.cartoes[0];if(!c)continue;if(S.previsoes.some(z=>z.cartao===c.id&&norm(z.nome)===norm(q.nome)&&(z.mes===m||!z.mes)))continue;S.previsoes.push({id:uid(),cartao:c.id,mes:m,nome:q.nome,modo:'valor',a:+q.v,b:0,c:0,acerto:null,d:3,sobra:false,max:null,obs:q.obs||''});(rel.prev??=[]).push(q.nome+' ('+c.nome+')')}
     /* despesas repetidas no mês (mesma palavra e mesmo valor): fica uma, as outras vão para a lixeira */
     for(const q of F.dedupe||[]){const L=S.despesas.filter(d=>!d.cartao&&occ(d,m)&&norm(d.nome).includes(norm(q.palavra))&&Math.abs(vig(d.vals,m)-q.v)<0.01);
       const fica=L.find(d=>(S.meses[m]?.d?.[d.id]?.pags||[]).length)||L[0];for(const d of L)if(d!==fica){lixo('despesa',d.nome,'despesas',d);S.despesas=S.despesas.filter(z=>z!==d);(rel.dup??=[]).push(d.nome)}}
@@ -477,5 +481,5 @@ async function aplicaMes(F){
     if(F.saldo){const c=S.contas.find(z=>norm(z.nome).includes(norm(F.saldo.conta)))||S.contas[0];if(c){c.saldo=+F.saldo.v;c.data=isoHoje();c.ts=Date.now();rel.saldo=c.nome+' '+rs(+F.saldo.v)}}
   });
   ui.m=m;render();
-  aviso(`${mc(m)} ajustado.`+(rel.dup?` Repetidas na lixeira: ${rel.dup.join(', ')}.`:'')+(rel.quit?` Marcadas como pagas: ${rel.quit.join(', ')}.`:'')+(rel.saldo?` Saldo: ${rel.saldo}.`:'')+(rel.novas.length?` Novas despesas: ${rel.novas.join(', ')}.`:'')+(rel.cartao.length?` Já estão no cartão, ficaram de fora: ${rel.cartao.join(', ')}.`:''));
+  aviso(`${mc(m)} ajustado.`+(rel.rem?` Removidas (estão na lixeira): ${rel.rem.join(', ')}.`:'')+(rel.prev?` Previsão no cartão: ${rel.prev.join(', ')}.`:'')+(rel.dup?` Repetidas na lixeira: ${rel.dup.join(', ')}.`:'')+(rel.quit?` Marcadas como pagas: ${rel.quit.join(', ')}.`:'')+(rel.saldo?` Saldo: ${rel.saldo}.`:'')+(rel.novas.length?` Novas despesas: ${rel.novas.join(', ')}.`:'')+(rel.cartao.length?` Já estão no cartão, ficaram de fora: ${rel.cartao.join(', ')}.`:''));
 }
