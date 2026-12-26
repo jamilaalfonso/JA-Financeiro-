@@ -458,7 +458,7 @@ async function aplicaMes(F){
       const nm=[r.nome,...(r.outros||[])].map(norm);
       let x=S.despesas.find(q=>!q.excluida&&nm.includes(norm(q.nome))&&occ(q,m));
       if(x&&x.cartao){rel.cartao.push(r.nome);continue}
-      if(!x){x={id:uid(),nome:r.nome,cat:(S.categorias.includes(r.cat)||S.categorias.push(r.cat),r.cat),tipo:r.tipo==='Mensal'?'Única':r.tipo,vals:[{de:r.tipo==='Mensal'?m:r.ini||m,v:r.v}],ini:r.tipo==='Mensal'?m:r.ini||m,n:r.tipo==='Mensal'?1:r.n||null,fim:null,dia:r.dia,ativo:true,forma:'Conta',obs:''};S.despesas.push(x);rel.novas.push(r.nome)}
+      if(!x){x={id:uid(),nome:r.nome,cat:(S.categorias.includes(r.cat)||S.categorias.push(r.cat),r.cat),tipo:r.tipo==='Mensal'?'Única':r.tipo,vals:[{de:r.tipo==='Mensal'?m:r.ini||m,v:r.v}],ini:r.tipo==='Mensal'?m:r.ini||m,n:r.tipo==='Mensal'?1:r.n||null,fim:null,dia:r.dia,ativo:true,forma:'Conta',conta:r.conta||null,obs:r.obs||''};S.despesas.push(x);rel.novas.push(r.nome)}
       const c=cel(m,'d',x.id);c.atual=r.mes;
       if(r.pago){if(r.mes>EPS)c.pags=[{v:r.mes,data:dt_(r.dia),ts:0}];else c.quitado=true}
     }
