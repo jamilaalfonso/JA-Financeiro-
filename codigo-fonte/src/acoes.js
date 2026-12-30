@@ -444,7 +444,7 @@ addEventListener('unhandledrejection',e=>{console.error(e.reason);aviso('Algo n�
 
 /* resumo publicado pelo Controle BÁ / Jaja neste mesmo site (localStorage 'jaja-resumo'); fica guardado nos dados (e no Drive) */
 function lerBaba(ini){if(typeof SR!=='undefined'&&SR)return false;let j;try{j=JSON.parse(localStorage.getItem('jaja-resumo')||'null')}catch(e){return false}
-  if(!j||!j.meses||(S.babaApp&&S.babaApp.ts>=j.ts))return false;S.babaApp={ts:j.ts,versao:j.versao,meses:j.meses};salvar();return true}
+  if(!j||!j.meses||(S.babaApp&&S.babaApp.ts>=j.ts))return false;S.babaApp={ts:j.ts,versao:j.versao,meses:j.meses,rotas:j.rotas||[]};salvar();return true}
 /* arquivo de lançamentos de um mês (ex.: dezembro): junta ao que já existe, sem trocar os dados */
 async function aplicaMes(F){
   const m=F.m;if(!/^\d{4}-\d{2}$/.test(m||''))return aviso('Arquivo de mês inválido.');
