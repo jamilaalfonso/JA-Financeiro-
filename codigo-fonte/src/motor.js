@@ -48,7 +48,8 @@ function babaFonte(s){const n=Date.now();if(n-_blT>2000){_blT=n;try{_bl=typeof l
 /* a babá de um mês é paga no mês seguinte: o J.A de fevereiro usa a babá de janeiro (desloc = 1) */
 const babaDesloc=s=>{const d=s.despesas.find(x=>x.baba);return d&&d.baba.desloc!=null?+d.baba.desloc:1};
 const babaMes=(s,m)=>add(m,-babaDesloc(s));
-const babaDeslMes=(s,m)=>{const f=babaFonte(s),r=f&&f.meses[m];return r&&r.desl!=null?+r.desl:0};
+const babaDeslMes=(s,m,rota)=>{const f=babaFonte(s),r=f&&f.meses[m];if(!r)return 0;if(rota)return +((r.deslRotas||{})[rota]||0);return r.desl!=null?+r.desl:0};
+const rotasBaba=s=>{const f=babaFonte(s);return (f&&f.rotas)||[]};
 const babaRes=(s,m)=>{const f=babaFonte(s),r=f&&f.meses[babaMes(s,m)];return r&&r.total!=null?r:null};
 /* do mês atual em diante o Controle BÁ / Jaja manda; meses que já passaram mantêm o que foi digitado */
 const babaManda=(s,m)=>m>=mesReal(s);
@@ -133,7 +134,7 @@ const semanasRest=m=>{const h=isoHoje();return h.slice(0,7)===m?Math.max(1,Math.
 const nSem=(p,m)=>+p.c||diasMes(m)/7;
 function plano(p,m){
   const a=+p.a||0,b=+p.b||0;
-  return p.modo==='babaDesl'?babaDeslMes(S,m||p.mes):p.modo==='qtd'||p.modo==='dias'?a*b:p.modo==='semana'?a*b*nSem(p,m||p.mes):p.modo==='viagem'?a*b*(+p.d||1)*nSem(p,m||p.mes):a;
+  return p.modo==='babaDesl'?babaDeslMes(S,m||p.mes,p.rota):p.modo==='qtd'||p.modo==='dias'?a*b:p.modo==='semana'?a*b*nSem(p,m||p.mes):p.modo==='viagem'?a*b*(+p.d||1)*nSem(p,m||p.mes):a;
 }
 /* previsões válidas no mês: avulsas (mes) ou recorrentes (ini/fim), com ajustes só daquele mês (aj) */
 function previsoesDo(s,c,m){

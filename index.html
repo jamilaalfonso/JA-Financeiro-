@@ -549,7 +549,8 @@ function babaFonte(s){const n=Date.now();if(n-_blT>2000){_blT=n;try{_bl=typeof l
 /* a babá de um mês é paga no mês seguinte: o J.A de fevereiro usa a babá de janeiro (desloc = 1) */
 const babaDesloc=s=>{const d=s.despesas.find(x=>x.baba);return d&&d.baba.desloc!=null?+d.baba.desloc:1};
 const babaMes=(s,m)=>add(m,-babaDesloc(s));
-const babaDeslMes=(s,m)=>{const f=babaFonte(s),r=f&&f.meses[m];return r&&r.desl!=null?+r.desl:0};
+const babaDeslMes=(s,m,rota)=>{const f=babaFonte(s),r=f&&f.meses[m];if(!r)return 0;if(rota)return +((r.deslRotas||{})[rota]||0);return r.desl!=null?+r.desl:0};
+const rotasBaba=s=>{const f=babaFonte(s);return (f&&f.rotas)||[]};
 const babaRes=(s,m)=>{const f=babaFonte(s),r=f&&f.meses[babaMes(s,m)];return r&&r.total!=null?r:null};
 /* do mês atual em diante o Controle BÁ / Jaja manda; meses que já passaram mantêm o que foi digitado */
 const babaManda=(s,m)=>m>=mesReal(s);
@@ -634,7 +635,7 @@ const semanasRest=m=>{const h=isoHoje();return h.slice(0,7)===m?Math.max(1,Math.
 const nSem=(p,m)=>+p.c||diasMes(m)/7;
 function plano(p,m){
   const a=+p.a||0,b=+p.b||0;
-  return p.modo==='babaDesl'?babaDeslMes(S,m||p.mes):p.modo==='qtd'||p.modo==='dias'?a*b:p.modo==='semana'?a*b*nSem(p,m||p.mes):p.modo==='viagem'?a*b*(+p.d||1)*nSem(p,m||p.mes):a;
+  return p.modo==='babaDesl'?babaDeslMes(S,m||p.mes,p.rota):p.modo==='qtd'||p.modo==='dias'?a*b:p.modo==='semana'?a*b*nSem(p,m||p.mes):p.modo==='viagem'?a*b*(+p.d||1)*nSem(p,m||p.mes):a;
 }
 /* previsões válidas no mês: avulsas (mes) ou recorrentes (ini/fim), com ajustes só daquele mês (aj) */
 function previsoesDo(s,c,m){
@@ -1322,7 +1323,7 @@ ${simCartoes(at)}
   <div class="tb sec"><table><thead><tr><th>Mês</th><th class="n">Sobra atual</th><th class="n">Sobra simulada</th><th class="n">Impacto no mês</th><th class="n">Saldo atual</th><th class="n">Saldo simulado</th></tr></thead><tbody>${A.map((r,i)=>{const b=B[i],d=b.sobra-r.sobra,c=v=>v<-EPS?'neg':'';return`<tr><td>${mc(r.m)}</td><td class="n ${c(r.sobra)}">${num(r.sobra)}</td><td class="n ${c(b.sobra)}">${num(b.sobra)}</td><td class="n ${d<-EPS?'neg':d>EPS?'pos':'mut'}">${Math.abs(d)<EPS?'—':num(d)}</td><td class="n ${c(r.fim)}">${num(r.fim)}</td><td class="n ${c(b.fim)}">${num(b.fim)}</td></tr>`}).join('')}</tbody></table></div>`;
 };
 
-const VERSAO='29/12 21h41'
+const VERSAO='29/12 21h49'
 const dataMenos=(d,n)=>{const x=new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10)-n));return x.toISOString().slice(0,10)};
 const pagoPor=x=>{const d=S.despesas.find(z=>z.id===x.id);if(!d)return'';if(d.fatura)return'fatura paga pela '+(S.contas.find(c=>c.id===contaDesp(d))||{nome:'conta'}).nome;const c=S.contas.find(z=>z.id===contaDesp(d));return (d.forma&&d.forma!=='Conta'?d.forma+' · ':'')+(c?c.nome:'conta')};;
 const limMax=c=>c.limMax!=null?+c.limMax:c.id==='inter'?8000:null;
@@ -1534,11 +1535,11 @@ async function previsao(cid,id){
   const p=id&&S.previsoes.find(x=>x.id===id),m=ui.m,at=p?{...p,...((p.aj||{})[m]||{})}:{},s=(...a)=>g=>!g('sobra')&&a.includes(g('modo'));
   const o=await form(p?'Editar previsão':'Nova previsão de gasto',[{k:'nome',l:'Categoria',v:p?.nome,ob:1,w:1,ph:'Gasolina, assinatura, compras pessoais…'},{k:'sobra',l:'Usar o que sobrar no cartão (valor a cada 7 dias calculado sozinho)',t:'check',v:at.sobra,w:1},
     {k:'max',l:'Máximo a cada 7 dias (vazio = sem máximo)',t:'money',v:at.max||null,se:g=>g('sobra')},{k:'modo',l:'Como calcular',t:'select',v:at.modo||'valor',op:[['valor','Valor mensal'],['babaDesl','Deslocamentos do controle da babá (casa da mãe, terapia…)'],['viagem','Viagens: valor × viagens por dia × vezes a cada 7 dias × semanas'],['semana','Valor × semanas do mês'],['dias','Dias × valor por dia'],['qtd','Quantidade × valor unitário']],se:g=>!g('sobra')},
-    {k:'a',l:'Valor (mensal, por vez, por dia ou unitário)',t:'money',v:p?at.a:null,ob:1,se:g=>!g('sobra')&&g('modo')!=='babaDesl'},{k:'b1',l:'Quantidade',t:'number',v:at.b||1,se:s('qtd')},{k:'b2',l:'Dias',t:'number',v:at.b||20,se:s('dias')},{k:'b3',l:'Vezes a cada 7 dias',t:'number',v:at.b||1,se:s('semana')},
+    {k:'a',l:'Valor (mensal, por vez, por dia ou unitário)',t:'money',v:p?at.a:null,ob:1,se:g=>!g('sobra')&&g('modo')!=='babaDesl'},{k:'rota',l:'Qual rotina (Todas = soma todas)',t:'select',v:at.rota||'',op:[['','Todas as rotinas'],...rotasBaba(S).map(r=>[r.id,r.nome])],se:g=>g('modo')==='babaDesl'},{k:'b1',l:'Quantidade',t:'number',v:at.b||1,se:s('qtd')},{k:'b2',l:'Dias',t:'number',v:at.b||20,se:s('dias')},{k:'b3',l:'Vezes a cada 7 dias',t:'number',v:at.b||1,se:s('semana')},
     {k:'b4',l:'Viagens por dia (ida e volta = 2)',t:'number',v:at.modo==='viagem'?at.b:2,se:s('viagem')},{k:'d',l:'Vezes a cada 7 dias',t:'number',v:at.d||3,se:s('viagem')},{k:'c',l:'Semanas (0 = conforme o mês, 4 ou 5)',t:'number',v:at.c||0,se:g=>g('sobra')||['semana','viagem'].includes(g('modo'))},{k:'ac',l:'Entra no acerto do §O§?',t:'select',w:1,v:p?.acerto||'',op:[['','Não'],...S.acerto.itens.filter(i=>i.grupo!=='ded').map(i=>[i.id,'Sim, em '+i.nome])]},{k:'cartao',l:'Cartão',t:'select',v:p?.cartao||cid,op:S.cartoes.map(c=>[c.id,c.nome])},
     ...(p&&!p.mes?[{k:'esc',l:'Aplicar',t:'select',v:'de',op:[['de',`de ${mc(m)} em diante`],['so',`só em ${mc(m)}`]]}]:p?[]:[{k:'rep',l:'Repetir',t:'select',v:'sim',op:[['sim',`todo mês, de ${mc(m)} em diante`],['nao',`só em ${mc(m)}`]]}]),
     ...(p&&p.mes?[]:[{k:'fim',l:'Último mês (opcional)',t:'month',v:p?.fim||'',se:g=>!g('rep')||g('rep')==='sim'}])].map(c=>c.se?{...c,se:q=>{try{return c.se(q)}catch(e){return true}}}:c));
-  if(!o)return;const val={modo:o.sobra?'semana':o.modo,a:o.sobra||o.modo==='babaDesl'?0:o.a,b:o.sobra?1:{valor:0,qtd:o.b1,dias:o.b2,semana:o.b3,viagem:o.b4,babaDesl:1}[o.modo],c:o.c||0,d:o.d||0,sobra:o.sobra,max:o.sobra&&o.max>0?o.max:null};
+  if(!o)return;const val={modo:o.sobra?'semana':o.modo,a:o.sobra||o.modo==='babaDesl'?0:o.a,b:o.sobra?1:{valor:0,qtd:o.b1,dias:o.b2,semana:o.b3,viagem:o.b4,babaDesl:1}[o.modo],c:o.c||0,d:o.d||0,sobra:o.sobra,max:o.sobra&&o.max>0?o.max:null,rota:o.rota||null};
   mut(`${p?(p.cartao!==o.cartao?'Previsão transferida de cartão':'Previsão alterada'):'Previsão criada'}: ${o.nome}`,()=>{
     if(p)p.acerto=o.ac||null;
     if(!p)return void S.previsoes.push({id:uid(),cartao:o.cartao,nome:o.nome,acerto:o.ac||null,...(o.rep==='sim'?{ini:m,fim:o.fim||null}:{mes:m}),...val});
